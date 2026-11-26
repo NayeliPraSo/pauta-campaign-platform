@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. La actividad A4 — Configuración e inicialización de reglas de campaña ha concluido su implementación y verificación técnica, y está pendiente de registro en Git. La actividad A5 todavía no ha iniciado.
+**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4 y A5 se encuentran completadas. La siguiente actividad prevista es A6 — Bandeja administrativa y revisión manual, pendiente de definición específica e implementación.
 
 Cada nueva etapa o actividad requiere confirmación del usuario. El avance de la implementación no implica autorización para realizar despliegues, modificar entornos de producción o incorporar funcionalidades fuera del alcance acordado.
 
@@ -46,8 +46,8 @@ Los estados representan el avance técnico actual. Una etapa no se considera com
 | A1        | Integración de validación automática de tickets     | Completada |
 | A2        | Resultados de validación en la API                  | Completada |
 | A3        | Historial y presentación de tickets                 | Completada |
-| A4        | Configuración e inicialización de reglas de campaña | En cierre  |
-| A5        | Pruebas integrales del flujo de tickets             | Pendiente  |
+| A4        | Configuración e inicialización de reglas de campaña | Completada |
+| A5        | Pruebas integrales del flujo de tickets             | Completada |
 | A6        | Bandeja administrativa y revisión manual            | Pendiente  |
 
 ### A1 — Integración de validación automática de tickets
@@ -60,7 +60,7 @@ Los estados representan el avance técnico actual. Una etapa no se considera com
 - Persistencia transaccional de decisiones y registros de auditoría.
 - Conservación del estado pendiente cuando no se completa correctamente el procesamiento OCR o la validación.
 
-**Estado:** completada a nivel de implementación y pruebas unitarias. La comprobación integral con el flujo real de participación corresponde a A5.
+**Estado:** completada. Implementación, pruebas unitarias y comprobación integral del flujo real de participación realizadas satisfactoriamente durante A5.
 
 ### A2 — Resultados de validación en la API
 
@@ -70,7 +70,7 @@ Los estados representan el avance técnico actual. Una etapa no se considera com
 - Exclusión de información interna o sensible en las respuestas públicas.
 - Pruebas unitarias del repositorio y del registro de comprobantes mediante la API.
 
-**Estado:** completada. Las pruebas HTTP específicas del historial autenticado quedan pendientes para A5.
+**Estado:** completada. Las pruebas HTTP del historial autenticado y los controles de acceso fueron verificadas satisfactoriamente durante A5.
 
 ### A3 — Historial y presentación de tickets
 
@@ -81,7 +81,7 @@ Los estados representan el avance técnico actual. Una etapa no se considera com
 - Presentación adaptable a dispositivos móviles y escritorio.
 - Conservación de los controles existentes de carga de comprobantes.
 
-**Estado:** completada a nivel de implementación, comprobaciones estáticas y revisión visual. La verificación integral de carga y actualización del historial corresponde a A5.
+**Estado:** completada. Implementación, comprobaciones estáticas, revisión visual y verificación integral de carga y actualización del historial realizadas satisfactoriamente.
 
 ### A4 — Configuración e inicialización de reglas de campaña
 
@@ -122,6 +122,8 @@ pnpm --filter backend campaign:init
 - Generación correcta de las cinco páginas estáticas del frontend.
 - Verificación de espacios en blanco y saltos de línea finales de los archivos nuevos.
 - Verificación del inventario de archivos modificados y nuevos, sin incorporar archivos generados durante la compilación.
+- Registro de los cambios en Git mediante el commit `021294a` — Implementar configuración e inicialización de reglas de campaña.
+- Verificación de sincronización de la rama `main` con `origin/main`.
 
 Los escenarios de errores de inserción, fallos de reversión y descarte de conexiones defectuosas fueron comprobados mediante pruebas unitarias. No se provocaron estos fallos en PostgreSQL real.
 
@@ -133,28 +135,80 @@ Los escenarios de errores de inserción, fallos de reversión y descarte de cone
 - La zona horaria y la habilitación general del módulo de tickets todavía no controlan las ventanas de participación ni el acceso al módulo.
 - La configuración actual contiene valores de prueba, no condiciones comerciales definitivas.
 - La regla de rango de fechas de compra permanece deshabilitada y utiliza fechas provisionales.
-- Quedan pendientes la revisión final de documentación, compilación y registro de los cambios en Git.
 
-**Estado:** implementación y pruebas de integración previstas concluidas; cierre documental y técnico en progreso.
+**Estado:** completada. Implementación, pruebas automatizadas, pruebas de integración, documentación, compilación y registro en Git concluidos satisfactoriamente.
 
 ### A5 — Pruebas integrales del flujo de tickets
 
-Actividades previstas:
+#### Verificaciones realizadas
 
-- Verificar el registro y acceso de un participante de pruebas.
-- Comprobar la carga de comprobantes desde la interfaz web.
-- Verificar el procesamiento OCR mediante Veryfi.
-- Comprobar los escenarios de aprobación, rechazo, revisión manual y procesamiento pendiente.
-- Verificar la protección contra el registro de archivos duplicados.
-- Comprobar la persistencia de datos OCR y decisiones automáticas.
-- Verificar los registros de auditoría en PostgreSQL.
-- Comprobar los mensajes y la actualización del historial del participante.
-- Añadir pruebas HTTP del historial autenticado y sus controles de acceso.
-- Verificar el comportamiento en escritorio y dispositivos móviles.
+- Verificación del registro y acceso de participantes de pruebas.
+- Confirmación de las pruebas previas de inicio de sesión, cierre de sesión y protección de rutas privadas.
+- Verificación de la persistencia de la sesión después del reinicio del backend.
+- Carga de comprobantes desde la interfaz web.
+- Procesamiento OCR mediante la integración real con Veryfi.
+- Normalización y persistencia de los datos extraídos.
+- Evaluación automática de las reglas activas almacenadas en PostgreSQL.
+- Verificación de los estados resultantes de la validación.
+- Protección contra el registro de archivos duplicados mediante SHA-256.
+- Persistencia de decisiones automáticas y registros de auditoría.
+- Presentación de mensajes de resultado al participante.
+- Actualización de contadores e historial de comprobantes.
+- Verificación de la presentación del módulo de tickets en escritorio y dispositivos móviles.
+- Verificación del dashboard del participante y de los módulos habilitados.
+- Comprobación HTTP del historial sin autenticación.
+- Comprobación HTTP del historial con una sesión válida.
+- Verificación del aislamiento de comprobantes entre participantes.
 
-El estado `processing` está contemplado en el modelo, pero todavía no se utiliza en el flujo actual. No se considerará obligatorio provocar una transición a este estado mientras no exista una implementación que lo utilice.
+#### Escenarios de validación
 
-**Estado:** pendiente de ejecución.
+| Prueba | Escenario                                           | Resultado esperado                 | Resultado |
+| ------ | --------------------------------------------------- | ---------------------------------- | --------- |
+| 01     | Comprobante que cumple las reglas activas           | `approved`                         | Superada  |
+| 02     | Comercio no permitido                               | `rejected`                         | Superada  |
+| 03     | Importe inferior al mínimo requerido                | `rejected`                         | Superada  |
+| 04     | Ausencia de productos participantes                 | `requires_review`                  | Superada  |
+| 05     | Registro de un archivo previamente registrado       | HTTP 409, sin nuevo registro       | Superada  |
+| 06     | Fallo de autenticación durante el procesamiento OCR | `pending`, sin decisión automática | Superada  |
+
+Total: 6 de 6 escenarios funcionales superados.
+
+El estado `processing` está contemplado en el modelo, pero todavía no se utiliza en el flujo actual. No se provocó una transición a este estado.
+
+#### Persistencia y auditoría
+
+- Ticket 12: aprobación automática.
+- Ticket 13: rechazo por comercio no permitido.
+- Ticket 14: rechazo por importe inferior al mínimo.
+- Ticket 15: revisión manual por ausencia de productos participantes.
+- El intento de registro duplicado no generó un nuevo comprobante ni un registro adicional de auditoría.
+- Ticket 16: procesamiento pendiente debido a un fallo controlado de autenticación de Veryfi.
+- El ticket pendiente por fallo del OCR no generó una decisión automática ni un registro de auditoría.
+- Se comprobó la existencia de ocho comprobantes y cuatro registros de auditoría al finalizar los escenarios.
+
+#### Autenticación y aislamiento
+
+- La solicitud `GET /api/tickets` sin una sesión válida devolvió HTTP `401 Unauthorized`, sin información de comprobantes ni participantes.
+- Se registró un participante adicional para verificar el aislamiento de información.
+- El participante con comprobantes registrados visualizó sus ocho tickets.
+- El nuevo participante visualizó sus contadores en cero y un historial vacío.
+- La solicitud autenticada del nuevo participante devolvió HTTP `200 OK` con la respuesta `{"success":true,"data":[]}`.
+- Se confirmó el aislamiento del historial entre las cuentas utilizadas durante la prueba.
+
+#### Observaciones y limitaciones
+
+- Veryfi interpretó incorrectamente la fecha de compra de uno de los comprobantes. Esta diferencia no afectó la decisión automática porque la regla de rango de fechas permanece deshabilitada.
+- El comprobante pendiente por fallo del OCR conserva `MXN` como moneda, aunque no dispone de datos OCR.
+- El código HTTP `201` del escenario de procesamiento pendiente no se comprobó directamente; el registro exitoso, su estado y persistencia fueron confirmados mediante el frontend y PostgreSQL.
+- El fallo de autenticación de Veryfi se simuló mediante una variable de entorno temporal, sin modificar el código fuente ni el archivo `.env`.
+- Se restauró el arranque habitual del backend después de la simulación, sin ejecutar una nueva solicitud OCR para verificar las credenciales restauradas.
+- Veryfi identificó alertas de posible fraude en varios comprobantes utilizados durante las pruebas.
+- Un comprobante sintético fue identificado por Veryfi mediante la alerta `generated document`, aunque fue aprobado automáticamente por cumplir las reglas de participación vigentes.
+- Se contempla como propuesta pendiente la incorporación de una regla configurable de validación por sospecha de fraude. Su definición e implementación deberán confirmarse antes de modificar el motor de validación.
+- Las alertas de fraude no constituyen por sí solas evidencia concluyente de fraude.
+- Las pruebas se realizaron en un ambiente de pruebas y no constituyen una certificación de seguridad ni de preparación para producción.
+
+**Estado:** completada. Pruebas funcionales de extremo a extremo, persistencia, auditoría, autenticación HTTP y aislamiento entre participantes verificadas satisfactoriamente dentro del alcance actual.
 
 ### A6 — Bandeja administrativa y revisión manual
 

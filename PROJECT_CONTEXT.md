@@ -11,6 +11,10 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - La configuración, los participantes, los tickets y las reglas utilizados actualmente tienen fines de prueba.
 - Los valores de configuración actuales no representan las condiciones definitivas de una campaña comercial.
 - Todavía no existe un entorno de producción autorizado.
+- La Etapa 2 — Tickets y Veryfi cuenta con las actividades A1, A2, A3, A4 y A5 completadas.
+- El flujo web de registro, procesamiento OCR, validación automática, persistencia, auditoría e historial de comprobantes ha sido verificado mediante pruebas integrales en el ambiente de pruebas.
+- La siguiente actividad prevista es A6 — Bandeja administrativa y revisión manual, cuyas decisiones específicas de implementación deberán confirmarse antes de iniciar.
+- La incorporación de una regla de validación por sospecha de fraude basada en las alertas de Veryfi permanece como propuesta pendiente de definición e implementación.
 
 ## Prioridades
 

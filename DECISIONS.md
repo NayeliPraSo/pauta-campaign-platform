@@ -62,6 +62,15 @@
 - Almacenamiento privado de tickets y política de retención/eliminación.
 - Estrategia de autenticación y sesiones; proveedor SMTP.
 - Reglas específicas de duplicados, umbrales de autoaprobación y límites de archivo.
+- Incorporación de una regla configurable de validación por sospecha de fraude, denominada provisionalmente `fraud_detection`, basada en las alertas proporcionadas por Veryfi.
+  - Evaluar las señales de documentos generados artificialmente, manipulación digital, fondos digitales, capturas de pantalla y otras alertas disponibles.
+  - Considerar el envío a revisión manual (`requires_review`) cuando se identifiquen señales de riesgo relevantes.
+  - Definir las alertas aplicables, los criterios de evaluación y el tratamiento de resultados no concluyentes antes de implementar la regla.
+  - Mantener la separación entre el cumplimiento de las reglas de participación y la autenticidad del comprobante.
+  - No considerar una alerta de fraude como evidencia concluyente ni como motivo suficiente de rechazo automático.
+  - Evaluar la presentación de estas alertas en el módulo de revisión administrativa.
+  - La propuesta surge de las pruebas integrales de A5, durante las cuales Veryfi identificó como documento generado artificialmente un comprobante sintético que fue aprobado por cumplir las reglas de participación vigentes.
+  - Su implementación, configuración y comportamiento definitivo requieren confirmación del usuario.
 - Manejo de periodo si un ticket se sube cerca del cierre y se valida después.
 - Tratamiento de empate exacto también en tiempo, si llegara a ocurrir.
 - Qué ocurre con una trivia interrumpida por desconexión o abandono.
