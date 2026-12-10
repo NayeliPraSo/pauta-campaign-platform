@@ -29,7 +29,7 @@
 - Cada campaña dispone de identificador, nombre, zona horaria y configuración de módulos.
 - Las reglas de validación de tickets se almacenan en PostgreSQL, en la tabla `validation_rules`.
 - El motor de validación consulta las reglas activas almacenadas en PostgreSQL.
-- Las reglas de validación disponibles son `purchase_date_range`, `minimum_amount`, `allowed_merchants`, `required_products` y `duplicate_ticket`.
+- Las reglas de validación disponibles son `purchase_date_range`, `minimum_amount`, `allowed_merchants`, `required_products`, `duplicate_ticket` y `fraud_detection`.
 - Cada regla puede habilitarse o deshabilitarse individualmente.
 - Cada regla permite configurar la acción ante un incumplimiento comprobado: `rejected` o `requires_review`.
 - Los resultados no concluyentes requieren revisión manual; un incumplimiento comprobado cuya acción sea `rejected` tiene prioridad sobre la revisión manual.
@@ -48,6 +48,50 @@
 - Se contempla un mecanismo explícito de actualización mediante `campaign:update`, separado de la inicialización y pendiente de implementación.
 - La configuración actual corresponde a un ambiente de pruebas y sus valores no constituyen condiciones comerciales definitivas.
 
+### Validación por sospecha de fraude — A5.1
+
+- Se incorporó una sexta regla de validación de comprobantes denominada `fraud_detection`, independiente de la regla `duplicate_ticket`.
+- La regla podrá habilitarse o deshabilitarse individualmente por campaña.
+- La plantilla base mantendrá la regla deshabilitada (`enabled: false`) y utilizará `requires_review` como acción predeterminada ante incumplimientos.
+- La evaluación automática se basará exclusivamente en el campo `meta.fraud.decision` de la respuesta de Veryfi.
+- Los resultados de la regla serán:
+  - `Not Fraud`: resultado favorable (`true`).
+  - `Fraud`: incumplimiento de la regla (`false`).
+  - `Requires Review`: resultado no concluyente (`null`).
+  - Clasificación ausente, inválida o desconocida: resultado no concluyente (`null`).
+- Ante la clasificación `Fraud`, la acción será `rejected` o `requires_review`, según la configuración de la campaña.
+- Los resultados no concluyentes requerirán revisión manual independientemente de la acción configurada, salvo que exista otra regla cuyo incumplimiento determine el rechazo.
+- Se conservará la precedencia de rechazo del motor de validación existente.
+- La clasificación `Not Fraud` no garantiza la autenticidad del comprobante ni implica su aprobación automática.
+- La clasificación `Fraud` representa un incumplimiento del criterio de riesgo configurado por campaña, no una demostración concluyente de fraude.
+- Las señales, puntuaciones, colores, atribuciones y detalles proporcionados por Veryfi se conservarán como evidencia de apoyo en la respuesta OCR original.
+- Las señales individuales de fraude y las advertencias de `meta.warnings` no determinarán directamente el resultado de la nueva regla.
+- No se implementarán umbrales propios de riesgo, algoritmos adicionales ni acciones independientes por tipo de fraude durante A5.1.
+- El resultado de la regla se incorporará al registro de auditoría de la validación automática.
+- La incorporación de la regla tendrá efectos prospectivos sobre los nuevos comprobantes. No se ejecutarán reevaluaciones automáticas ni modificaciones retroactivas de estados o registros de auditoría existentes.
+- Durante A6 se permitirá revertir un rechazo automático por sospecha de fraude cuando un administrador determine que el comprobante es legítimo y cumple las demás reglas aplicables.
+- La reversión administrativa requerirá una justificación obligatoria y conservará la decisión automática original junto con la nueva decisión manual en el historial de auditoría.
+- La integración de Veryfi Lens y los mecanismos adicionales de identificación de dispositivos y seguimiento de frecuencia de envíos quedan fuera del alcance de A5.1.
+
+- En el ambiente actual de pruebas se mantiene habilitada la regla `fraud_detection`, con `rejected` como acción ante incumplimientos, por decisión del usuario.
+- La plantilla base conserva la regla deshabilitada y la acción `requires_review`.
+- La diferencia entre la configuración base y PostgreSQL es intencional. No ejecutar `campaign:init` mientras exista esta diferencia.
+
+**Estado:** implementación y pruebas completadas.
+
+### Mensajes públicos de rechazo
+
+- Mostrar todos los motivos determinantes del rechazo automático.
+- Excluir los incumplimientos cuya acción configurada sea revisión manual y los resultados no concluyentes.
+- Utilizar un generador compartido de mensajes públicos para el registro y el historial de comprobantes.
+- Conservar los motivos determinantes en `ticket_reviews.metadata.rejectionRuleTypes`.
+- Para registros históricos sin motivos explícitos, recuperar el motivo únicamente cuando la última decisión sea un rechazo automático y su evaluación contenga un solo incumplimiento concluyente.
+- Utilizar un mensaje genérico cuando no sea posible identificar los motivos de manera confiable.
+- No exponer información técnica interna, identificadores de otros comprobantes, puntuaciones ni señales específicas de fraude.
+- Conservar los estados y registros de auditoría históricos sin modificaciones retroactivas.
+
+**Estado:** implementación y pruebas completadas.
+
 ## Propuestas, no cerradas
 
 - Nombre definitivo del repositorio y paquetes.
@@ -62,19 +106,20 @@
 - Almacenamiento privado de tickets y política de retención/eliminación.
 - Estrategia de autenticación y sesiones; proveedor SMTP.
 - Reglas específicas de duplicados, umbrales de autoaprobación y límites de archivo.
-- Incorporación de una regla configurable de validación por sospecha de fraude, denominada provisionalmente `fraud_detection`, basada en las alertas proporcionadas por Veryfi.
-  - Evaluar las señales de documentos generados artificialmente, manipulación digital, fondos digitales, capturas de pantalla y otras alertas disponibles.
-  - Considerar el envío a revisión manual (`requires_review`) cuando se identifiquen señales de riesgo relevantes.
-  - Definir las alertas aplicables, los criterios de evaluación y el tratamiento de resultados no concluyentes antes de implementar la regla.
-  - Mantener la separación entre el cumplimiento de las reglas de participación y la autenticidad del comprobante.
-  - No considerar una alerta de fraude como evidencia concluyente ni como motivo suficiente de rechazo automático.
-  - Evaluar la presentación de estas alertas en el módulo de revisión administrativa.
-  - La propuesta surge de las pruebas integrales de A5, durante las cuales Veryfi identificó como documento generado artificialmente un comprobante sintético que fue aprobado por cumplir las reglas de participación vigentes.
-  - Su implementación, configuración y comportamiento definitivo requieren confirmación del usuario.
 - Manejo de periodo si un ticket se sube cerca del cierre y se valida después.
 - Tratamiento de empate exacto también en tiempo, si llegara a ocurrir.
 - Qué ocurre con una trivia interrumpida por desconexión o abandono.
 - Comportamiento de campañas con puntos por compra y trivia combinados; no asumir simultaneidad sin requerimiento.
+- Presentación administrativa de las clasificaciones, puntuaciones, señales, detalles de fraude y advertencias de procesamiento OCR durante A6.
+  - Traducción de las señales de Veryfi al español.
+  - Agrupación de señales equivalentes, como `digital background` y su alias heredado `screenshot`, sin modificar la respuesta OCR original.
+  - Tratamiento de señales desconocidas o incorporadas posteriormente por Veryfi.
+- Definición de medidas de seguridad para el acceso administrativo a archivos PDF con advertencias de posible contenido malicioso.
+- Revisión de la configuración de detección de fraude de Veryfi antes de utilizarla en campañas comerciales.
+  - Alcance de la configuración de señales cuando distintas campañas utilizan una misma cuenta de Veryfi.
+  - Tratamiento de comprobantes electrónicos legítimos según las condiciones de participación.
+  - Posibles efectos de las señales de duplicidad entre campañas.
+- Evaluación futura de Veryfi Lens, identificación de dispositivos, frecuencia de envíos y configuración individual de señales de fraude.
 
 ## Regla de actualización
 

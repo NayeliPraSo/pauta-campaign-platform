@@ -144,6 +144,20 @@ export const campaignConfig: CampaignConfig = {
         enabled: true,
         failureAction: "rejected",
       },
+
+      /**
+       * Detección de posibles fraudes en los comprobantes.
+       *
+       * Utiliza exclusivamente la clasificación proporcionada
+       * por Veryfi en meta.fraud.decision.
+       *
+       * Permanece deshabilitada de manera predeterminada.
+       * Su habilitación depende de las condiciones de cada campaña.
+       */
+      fraudDetection: {
+        enabled: false,
+        failureAction: "requires_review",
+      },
     },
   },
 };

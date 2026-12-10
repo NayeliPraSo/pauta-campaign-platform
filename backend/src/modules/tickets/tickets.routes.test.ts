@@ -1,4 +1,3 @@
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createServer } from "node:http";
@@ -269,7 +268,7 @@ const registrationScenarios = [
   {
     status: "rejected",
     message:
-      "Tu comprobante fue registrado, pero no cumple con las reglas de participación.",
+      "Tu comprobante no cumple con las reglas de participación.",
   },
   {
     status: "requires_review",
@@ -314,3 +313,34 @@ for (const scenario of registrationScenarios) {
     },
   );
 }
+
+// La respuesta pública no debe exponer los tipos internos de reglas.
+test("POST /api/tickets devuelve los motivos determinantes del rechazo", async () => {
+  const result = await sendTicketRequest({
+    authenticate: createMockAuth(),
+    register: async () => ({
+      id: "100",
+      participantId: "15",
+      status: "rejected",
+      createdAt,
+      ocrStatus: "processed",
+      rejectionRuleTypes: ["minimum_amount", "fraud_detection"],
+    }),
+  });
+
+  assert.equal(result.status, 201);
+  assert.deepEqual(result.body, {
+    success: true,
+    message: [
+      "Tu comprobante fue rechazado por los siguientes motivos:",
+      "• No cumple con el importe mínimo de compra.",
+      "• No superó la validación de autenticidad.",
+    ].join("\n"),
+    data: {
+      id: "100",
+      status: "rejected",
+      ocrStatus: "processed",
+      createdAt: createdAt.toISOString(),
+    },
+  });
+});

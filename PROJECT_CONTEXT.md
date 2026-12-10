@@ -11,10 +11,11 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - La configuración, los participantes, los tickets y las reglas utilizados actualmente tienen fines de prueba.
 - Los valores de configuración actuales no representan las condiciones definitivas de una campaña comercial.
 - Todavía no existe un entorno de producción autorizado.
-- La Etapa 2 — Tickets y Veryfi cuenta con las actividades A1, A2, A3, A4 y A5 completadas.
+- La Etapa 2 — Tickets y Veryfi cuenta con las actividades A1, A2, A3, A4, A5 y A5.1 completadas.
 - El flujo web de registro, procesamiento OCR, validación automática, persistencia, auditoría e historial de comprobantes ha sido verificado mediante pruebas integrales en el ambiente de pruebas.
-- La siguiente actividad prevista es A6 — Bandeja administrativa y revisión manual, cuyas decisiones específicas de implementación deberán confirmarse antes de iniciar.
-- La incorporación de una regla de validación por sospecha de fraude basada en las alertas de Veryfi permanece como propuesta pendiente de definición e implementación.
+- La regla configurable de validación por sospecha de fraude basada en la clasificación proporcionada por Veryfi está implementada y probada.
+- Los participantes reciben mensajes públicos con los motivos determinantes del rechazo, sin exposición de información técnica interna.
+- La siguiente actividad es A6 — Bandeja administrativa y revisión manual. Sus decisiones específicas de implementación deberán confirmarse antes de iniciar.
 
 ## Prioridades
 
@@ -59,11 +60,20 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
   - `requires_review`: comprobante que requiere revisión manual.
   - `approved`: comprobante aprobado.
   - `rejected`: comprobante rechazado.
-- Aprobar automáticamente los casos claramente válidos; rechazar automáticamente solo incumplimientos comprobados; enviar ambigüedades a revisión humana.
+- Aprobar automáticamente los casos que cumplen todas las reglas activas de manera concluyente; rechazar los incumplimientos cuya acción configurada sea el rechazo y enviar los resultados ambiguos a revisión humana.
 - Las reglas de validación pueden habilitarse o deshabilitarse individualmente según la campaña.
 - Cada regla permite configurar la acción ante un incumplimiento comprobado: rechazo o revisión manual.
 - Cuando una regla no puede evaluarse de manera concluyente, el comprobante requiere revisión manual, salvo que exista otro incumplimiento comprobado que determine su rechazo.
 - Alertas de OCR/fraude no equivalen por sí solas a fraude demostrado.
+- Se ha confirmado la incorporación de la regla `fraud_detection`, basada exclusivamente en la clasificación `meta.fraud.decision` proporcionada por Veryfi.
+- La regla de detección de fraude es configurable por campaña y permanece deshabilitada por defecto en la plantilla base. En PostgreSQL del ambiente de pruebas se mantiene habilitada con acción `rejected`, por decisión del usuario. Esta diferencia es intencional; no ejecutar `campaign:init` mientras exista.
+- La clasificación `Not Fraud` permitirá superar la regla de detección de fraude, sin implicar la aprobación automática del comprobante ni garantizar su autenticidad.
+- La clasificación `Fraud` determinará el incumplimiento de la regla, con rechazo o revisión manual según la acción configurada por campaña.
+- La clasificación `Requires Review`, así como los resultados ausentes, inválidos o desconocidos, requerirán revisión manual, salvo que otra regla determine el rechazo.
+- Las señales, puntuaciones, atribuciones y detalles de fraude se conservarán como información de apoyo para la auditoría y la revisión administrativa.
+- Las advertencias de procesamiento OCR se mantendrán separadas de la evaluación automática de fraude.
+- La incorporación de la regla de detección de fraude no modificará retroactivamente los estados ni los registros de auditoría de los comprobantes existentes.
+- Los administradores podrán revertir un rechazo automático por sospecha de fraude cuando se determine que el comprobante es legítimo y cumple las demás reglas aplicables. La decisión deberá justificarse y conservarse en el historial de auditoría. Esta funcionalidad se implementará durante A6.
 - Guardar imagen original, respuesta original de Veryfi, datos normalizados y correcciones/historial.
 - Normalizar la fecha de compra al formato `YYYY-MM-DD`, conservando la información original en la respuesta OCR.
 - Los rangos de fechas de compra son inclusivos y son independientes de los periodos de participación.
@@ -111,6 +121,7 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
   - Comercios permitidos y sus alias.
   - Productos requeridos, sus alias y cantidad mínima.
   - Detección de comprobantes duplicados.
+  - Detección de fraude mediante la clasificación proporcionada por Veryfi.
 - Cada regla dispone de una configuración individual, estado de habilitación y acción ante incumplimientos comprobados.
 - Las reglas se inicializan explícitamente en PostgreSQL mediante `pnpm --filter backend campaign:init`.
 - Las reglas persistidas en `validation_rules` son utilizadas por el motor de validación de tickets.

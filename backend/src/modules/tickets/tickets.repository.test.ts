@@ -186,12 +186,12 @@ test(
 
     assert.match(
       capturedSql,
-      /WHERE participant_id = \$1/,
+      /WHERE t\.participant_id = \$1/,
     );
 
     assert.match(
       capturedSql,
-      /ORDER BY created_at DESC, id DESC/,
+      /ORDER BY t\.created_at DESC, t\.id DESC/,
     );
 
     assert.deepEqual(capturedValues, ["19"]);
@@ -706,6 +706,15 @@ test("No expone información interna en el historial", async () => {
           currency: "MXN",
           rejection_reason:
             "El archivo ya fue registrado en el ticket 99.",
+          rejection_metadata: {
+            rejectionRuleTypes: ["duplicate_ticket"],
+            results: [{
+              rule_id: "4",
+              rule_type: "duplicate_ticket",
+              passed: false,
+              reason: "El archivo ya fue registrado en el ticket 99.",
+            }],
+          },
           veryfi_document_id: 12345,
           file_hash: "a".repeat(64),
           file_path: "private/ticket.png",
@@ -733,7 +742,7 @@ test("No expone información interna en el historial", async () => {
       totalAmount: 250,
       currency: "MXN",
       statusMessage:
-        "Tu comprobante no cumple con las reglas de participación.",
+        "Tu comprobante fue rechazado porque ya fue registrado anteriormente.",
     },
   ]);
 });

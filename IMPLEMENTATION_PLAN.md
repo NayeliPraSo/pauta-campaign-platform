@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4 y A5 se encuentran completadas. La siguiente actividad prevista es A6 — Bandeja administrativa y revisión manual, pendiente de definición específica e implementación.
+**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. La siguiente actividad es A6 — Bandeja administrativa y revisión manual. Pendientes de cierre de A5.1: verificación general, compilación y commit.
 
 Cada nueva etapa o actividad requiere confirmación del usuario. El avance de la implementación no implica autorización para realizar despliegues, modificar entornos de producción o incorporar funcionalidades fuera del alcance acordado.
 
@@ -48,6 +48,7 @@ Los estados representan el avance técnico actual. Una etapa no se considera com
 | A3        | Historial y presentación de tickets                 | Completada |
 | A4        | Configuración e inicialización de reglas de campaña | Completada |
 | A5        | Pruebas integrales del flujo de tickets             | Completada |
+| A5.1      | Validación por sospecha de fraude                   | Completada |
 | A6        | Bandeja administrativa y revisión manual            | Pendiente  |
 
 ### A1 — Integración de validación automática de tickets
@@ -204,11 +205,57 @@ El estado `processing` está contemplado en el modelo, pero todavía no se utili
 - Se restauró el arranque habitual del backend después de la simulación, sin ejecutar una nueva solicitud OCR para verificar las credenciales restauradas.
 - Veryfi identificó alertas de posible fraude en varios comprobantes utilizados durante las pruebas.
 - Un comprobante sintético fue identificado por Veryfi mediante la alerta `generated document`, aunque fue aprobado automáticamente por cumplir las reglas de participación vigentes.
-- Se contempla como propuesta pendiente la incorporación de una regla configurable de validación por sospecha de fraude. Su definición e implementación deberán confirmarse antes de modificar el motor de validación.
+- Como resultado de las pruebas integrales de A5, se propuso incorporar una regla configurable de validación por sospecha de fraude. La propuesta fue confirmada posteriormente durante A5.1, donde se documentan sus decisiones y actividades de implementación.
 - Las alertas de fraude no constituyen por sí solas evidencia concluyente de fraude.
 - Las pruebas se realizaron en un ambiente de pruebas y no constituyen una certificación de seguridad ni de preparación para producción.
 
 **Estado:** completada. Pruebas funcionales de extremo a extremo, persistencia, auditoría, autenticación HTTP y aislamiento entre participantes verificadas satisfactoriamente dentro del alcance actual.
+
+### A5.1 — Validación por sospecha de fraude
+
+#### Implementación realizada
+
+- Incorporación de `fraud_detection` como sexta regla configurable de validación.
+- Evaluación basada exclusivamente en `meta.fraud.decision` de Veryfi.
+- Integración con el motor de validación, configuración de campaña, inicializador y auditoría.
+- Conservación de la precedencia de rechazo sobre revisión manual.
+- Conservación de la respuesta OCR original y de la evidencia de fraude.
+- Generación de mensajes públicos con los motivos determinantes del rechazo.
+- Compatibilidad con registros históricos y mensajes genéricos ante motivos ambiguos.
+- Presentación de mensajes con múltiples motivos en el registro y el historial del participante.
+
+#### Verificaciones realizadas
+
+- Ejecución exitosa de 172 pruebas automatizadas de detección de fraude, validación, configuración e inicialización.
+- Ejecución posterior de 79 pruebas automatizadas del generador de mensajes, servicio, repositorio y rutas de tickets. Ambas ejecuciones contienen pruebas en común.
+- Incorporación autorizada de la sexta regla en PostgreSQL sin cambios en la estructura de las tablas.
+- Verificación de conflictos e idempotencia del inicializador.
+- Ticket 18: aprobación automática con la regla de fraude deshabilitada, aunque Veryfi clasificó el comprobante como `Fraud`.
+- Ticket 19: rechazo automático con la regla habilitada y acción `rejected`.
+- Verificación de la persistencia de decisiones y registros de auditoría.
+- Verificación funcional del historial con mensajes específicos y genéricos de rechazo.
+- Conservación de los estados de los comprobantes existentes.
+- Comprobaciones estáticas del backend y frontend sin errores.
+
+#### Configuración actual
+
+La plantilla base conserva `fraud_detection` deshabilitada y la acción `requires_review`.
+
+Por decisión del usuario, el ambiente actual de pruebas mantiene la regla habilitada y la acción `rejected`.
+
+Esta diferencia es intencional. No ejecutar `campaign:init` mientras las configuraciones sean diferentes.
+
+#### Alcance y limitaciones
+
+- Los escenarios de clasificación de fraude no reproducidos mediante solicitudes reales a Veryfi fueron comprobados mediante pruebas automatizadas.
+- Los mensajes con múltiples motivos fueron comprobados mediante pruebas automatizadas, sin validación visual específica.
+- No se incorporaron algoritmos propios de fraude, umbrales adicionales ni Veryfi Lens.
+- No se implementó `campaign:update`.
+- No se realizaron reevaluaciones automáticas de comprobantes existentes.
+- La revisión administrativa y la reversión justificada de rechazos automáticos corresponden a A6.
+- No se modificaron entornos de producción.
+
+**Estado:** completada en implementación, pruebas automatizadas y validación funcional dentro del alcance acordado. Pendientes de cierre: comprobación general, compilación y registro en Git.
 
 ### A6 — Bandeja administrativa y revisión manual
 
@@ -219,6 +266,10 @@ Actividades previstas:
 - Consulta de resultados de validación e historial.
 - Corrección de datos cuando corresponda.
 - Aprobación o rechazo manual con registro de auditoría.
+- Consulta de clasificaciones, señales, puntuaciones y detalles de fraude conservados en la respuesta OCR original.
+- Reversión administrativa de rechazos automáticos por sospecha de fraude cuando el comprobante sea legítimo y cumpla las demás reglas aplicables.
+- Registro obligatorio de la justificación de la reversión y conservación de la decisión automática original en el historial de auditoría.
+- Definición de la presentación administrativa de las señales de fraude y advertencias de procesamiento OCR.
 - Verificación de autenticación y autorización administrativa.
 - Pruebas de decisiones manuales y conservación de evidencia.
 

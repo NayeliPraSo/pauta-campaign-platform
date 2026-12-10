@@ -450,11 +450,129 @@ test("Rechaza un indicador enabled inválido", () => {
 });
 
 // ============================================================
+// Validación de la detección de fraude
+// ============================================================
+
+/**
+ * Comprueba que la detección de fraude esté deshabilitada
+ * por defecto en la configuración base de la plataforma.
+ */
+test("La detección de fraude está deshabilitada por defecto", () => {
+  const config = createConfig();
+
+  assert.deepEqual(
+    config.tickets.validationRules.fraudDetection,
+    {
+      enabled: false,
+      failureAction: "requires_review",
+    },
+  );
+});
+
+/**
+ * Comprueba que la detección de fraude pueda habilitarse
+ * utilizando cualquiera de las acciones permitidas.
+ *
+ * También verifica que la transformación conserve la acción
+ * configurada sin generar parámetros adicionales.
+ */
+for (const failureAction of [
+  "rejected",
+  "requires_review",
+] as const) {
+  test(`Acepta la detección de fraude con acción ${failureAction}`, () => {
+    const config = createConfig();
+
+    config.tickets.validationRules.fraudDetection = {
+      enabled: true,
+      failureAction,
+    };
+
+    assert.doesNotThrow(() => {
+      validateCampaignConfig(config);
+    });
+
+    const rules = buildCampaignValidationRules(config);
+
+    const fraudRule = rules.find(
+      (rule) => rule.rule_type === "fraud_detection",
+    );
+
+    assert.deepEqual(fraudRule, {
+      rule_type: "fraud_detection",
+      configuration: {},
+      failure_action: failureAction,
+      is_enabled: true,
+    });
+  });
+}
+
+/**
+ * Comprueba que la configuración de fraude sea obligatoria,
+ * incluso cuando la regla no se utilizará en la campaña.
+ */
+test("Rechaza una configuración sin la regla de fraude", () => {
+  const config = createConfig();
+
+  Reflect.deleteProperty(
+    config.tickets.validationRules,
+    "fraudDetection",
+  );
+
+  assert.throws(
+    () => validateCampaignConfig(config),
+    CampaignConfigError,
+  );
+});
+
+/**
+ * Impide utilizar valores no booleanos para habilitar
+ * o deshabilitar la detección de fraude.
+ */
+test("Rechaza un indicador enabled inválido en fraude", () => {
+  const config = createConfig();
+
+  Object.assign(
+    config.tickets.validationRules.fraudDetection,
+    {
+      enabled: "true",
+    },
+  );
+
+  assert.throws(
+    () => validateCampaignConfig(config),
+    /enabled debe ser booleano/,
+  );
+});
+// ============================================================
+// Validación de la detección de fraude
+// ============================================================
+/**
+ * Comprueba que la acción de incumplimiento sea válida,
+ * incluso cuando la detección de fraude está deshabilitada.
+ */
+test("Rechaza una acción inválida en fraude deshabilitado", () => {
+  const config = createConfig();
+
+  Object.assign(
+    config.tickets.validationRules.fraudDetection,
+    {
+      enabled: false,
+      failureAction: "approved",
+    },
+  );
+
+  assert.throws(
+    () => validateCampaignConfig(config),
+    /failureAction/,
+  );
+});
+// ============================================================
 // Transformación de las reglas de campaña
 // ============================================================
 
 /**
- * Verifica la estructura completa de las cinco reglas
+ * Verifica la estructura completa de las seis reglas
  * generadas a partir de la configuración de desarrollo.
  *
  * Comprueba los identificadores, parámetros, acciones de
@@ -463,7 +581,7 @@ test("Rechaza un indicador enabled inválido", () => {
  * Los valores esperados corresponden a la configuración
  * actual y deberán actualizarse cuando esta cambie.
  */
-test("Transforma las cinco reglas al formato de PostgreSQL", () => {
+test("Transforma las seis reglas al formato de PostgreSQL", () => {
   const rules = buildCampaignValidationRules(
     createConfig(),
   );
@@ -538,6 +656,12 @@ test("Transforma las cinco reglas al formato de PostgreSQL", () => {
       failure_action: "rejected",
       is_enabled: true,
     },
+    {
+      rule_type: "fraud_detection",
+      configuration: {},
+      failure_action: "requires_review",
+      is_enabled: false,
+    },
   ]);
 });
 
@@ -579,7 +703,7 @@ test("Impide transformar una configuración inválida", () => {
  * Comprueba que las reglas transformadas puedan utilizarse
  * directamente con el motor de validación existente.
  *
- * Simula un comprobante que cumple con las cinco reglas,
+ * Simula un comprobante que cumple con las seis reglas,
  * utilizando información previamente normalizada.
  *
  * Esta prueba no realiza procesamiento OCR ni consultas
@@ -588,10 +712,13 @@ test("Impide transformar una configuración inválida", () => {
 test("Las reglas generadas son compatibles con el motor existente", () => {
   const config = createConfig();
 
-  // Habilita temporalmente la vigencia para comprobar
-  // el funcionamiento conjunto de las cinco reglas.
+  // Habilita temporalmente la vigencia y la detección de fraude
+  // para comprobar el funcionamiento conjunto de las seis reglas.
   config.tickets.validationRules
     .purchaseDateRange.enabled = true;
+
+  config.tickets.validationRules
+    .fraudDetection.enabled = true;
 
   // Simula los identificadores que PostgreSQL asignaría
   // a las reglas durante su almacenamiento.
@@ -618,19 +745,27 @@ test("Las reglas generadas son compatibles con el motor existente", () => {
       file_hash: "a".repeat(64),
       duplicate_ticket_id: null,
       veryfi_duplicate_status: "not_duplicate",
+      veryfi_fraud_decision: "Not Fraud",
     },
     rules,
   );
 
-  // El comprobante debe aprobarse y cumplir las cinco reglas.
+  // El comprobante debe aprobarse y cumplir las seis reglas.
   assert.equal(result.status, "approved");
-  assert.equal(result.results.length, 5);
+  assert.equal(result.results.length, 6);
 
   assert.ok(
     result.results.every(
       (rule) => rule.passed === true,
     ),
   );
+
+  // Comprueba que la regla de fraude se haya evaluado.
+  const fraudResult = result.results.find(
+    (rule) => rule.rule_type === "fraud_detection",
+  );
+
+  assert.equal(fraudResult?.passed, true);
 });
 /**
  * Comprueba que los alias configurados para los productos
@@ -691,3 +826,113 @@ test("Reconoce los alias de productos configurados en la campaña", () => {
     );
   }
 });
+/**
+ * Comprueba que la configuración base permita aprobar
+ * comprobantes sin evaluar la clasificación de fraude.
+ */
+test("La configuración base no evalúa la detección de fraude", () => {
+  const config = createConfig();
+
+  const rules = buildCampaignValidationRules(
+    config,
+  ).map((rule, index) => ({
+    ...rule,
+    id: String(index + 1),
+  }));
+
+  const result = validateTicket(
+    {
+      merchant_name: "Walmart",
+      purchase_date: "2026-12-15",
+      total_amount: 200,
+      currency: "MXN",
+      products: [
+        {
+          description: "Coca-Cola 600 ml",
+          quantity: 1,
+        },
+      ],
+      file_hash: "a".repeat(64),
+      duplicate_ticket_id: null,
+      veryfi_duplicate_status: "not_duplicate",
+      veryfi_fraud_decision: "Fraud",
+    },
+    rules,
+  );
+
+  // La vigencia y la detección de fraude están deshabilitadas.
+  assert.equal(result.status, "approved");
+  assert.equal(result.results.length, 4);
+
+  assert.equal(
+    result.results.some(
+      (rule) => rule.rule_type === "fraud_detection",
+    ),
+    false,
+  );
+});
+
+/**
+ * Comprueba que la acción configurada para fraude determine
+ * correctamente el resultado de la validación automática.
+ */
+for (const failureAction of [
+  "rejected",
+  "requires_review",
+] as const) {
+  test(`El motor respeta la acción de fraude configurada: ${failureAction}`, () => {
+    const config = createConfig();
+
+    config.tickets.validationRules.fraudDetection = {
+      enabled: true,
+      failureAction,
+    };
+
+    const rules = buildCampaignValidationRules(
+      config,
+    ).map((rule, index) => ({
+      ...rule,
+      id: String(index + 1),
+    }));
+
+    const result = validateTicket(
+      {
+        merchant_name: "Walmart",
+        purchase_date: "2026-12-15",
+        total_amount: 200,
+        currency: "MXN",
+        products: [
+          {
+            description: "Coca-Cola 600 ml",
+            quantity: 1,
+          },
+        ],
+        file_hash: "a".repeat(64),
+        duplicate_ticket_id: null,
+        veryfi_duplicate_status: "not_duplicate",
+        veryfi_fraud_decision: "Fraud",
+      },
+      rules,
+    );
+
+    assert.equal(result.status, failureAction);
+    assert.equal(result.results.length, 5);
+
+    const fraudResult = result.results.find(
+      (rule) => rule.rule_type === "fraud_detection",
+    );
+
+    assert.equal(fraudResult?.passed, false);
+
+    // Las demás reglas habilitadas deben cumplirse.
+    assert.ok(
+      result.results
+        .filter(
+          (rule) => rule.rule_type !== "fraud_detection",
+        )
+        .every(
+          (rule) => rule.passed === true,
+        ),
+    );
+  });
+}

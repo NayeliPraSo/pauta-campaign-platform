@@ -5,8 +5,12 @@ import { normalizeVeryfiDocument } from "./normalization/normalizeVeryfiDocument
 import { getActiveValidationRules } from "./validation/rulesRepository.js";
 import { validateTicketWithDatabase } from "./validation/validateTicketWithDatabase.js";
 import { validateVeryfiDuplicateWithDatabase } from "./validation/validateVeryfiDuplicateWithDatabase.js";
+import { extractVeryfiFraudDecision } from "./validation/veryfiFraud.js";
 
-import type { TicketData } from "./validation/types.js";
+import type {
+  TicketData,
+  ValidationRuleType,
+} from "./validation/types.js";
 
 import {
   createTicket,
@@ -43,6 +47,10 @@ export interface RegisterTicketDependencies {
 
 export interface RegisterTicketResult extends CreatedTicket {
   ocrStatus: "processed" | "pending";
+  // Tipos de reglas que determinaron el rechazo automático.
+  // Esta información es de uso interno y no se expone
+  // directamente al participante.
+  rejectionRuleTypes?: ValidationRuleType[];
 }
 
 export class DuplicateTicketError extends Error {
@@ -214,6 +222,20 @@ export async function registerTicket(
       file_hash: fileHash,
     };
 
+    // Comprobar si la regla de fraude está habilitada.
+    const fraudRuleEnabled = rules.some(
+      (rule) =>
+        rule.rule_type === "fraud_detection" &&
+        rule.is_enabled,
+    );
+
+    // Extraer la clasificación de fraude de la respuesta
+    // original de Veryfi únicamente cuando la regla esté activa.
+    if (fraudRuleEnabled) {
+      ticketData.veryfi_fraud_decision =
+        extractVeryfiFraudDecision(document);
+    }
+
     // Comprobar si la regla de duplicados está habilitada.
     const duplicateRuleEnabled = rules.some(
       (rule) =>
@@ -266,6 +288,18 @@ export async function registerTicket(
       },
     );
 
+    // Identificar las reglas que determinaron el rechazo
+    // utilizando la configuración aplicada durante la evaluación.
+    const rejectionRuleTypes: ValidationRuleType[] =
+      validation.status === "rejected"
+        ? [
+            ...new Set(
+              relevantResults.map(
+                (result) => result.rule_type,
+              ),
+            ),
+          ]
+        : [];
     // Construir el motivo de la decisión.
     const reason =
       relevantResults
@@ -287,14 +321,17 @@ export async function registerTicket(
       reason,
       metadata: {
         results: validation.results,
+        rejectionRuleTypes,
       },
     });
 
-    // 8. Devolver el ticket con su estado actualizado.
+    // 8. Devolver el ticket con su estado actualizado
+    // y los motivos determinantes para el mensaje público.
     return {
       ...createdTicket,
       status: validation.status,
       ocrStatus: "processed",
+      rejectionRuleTypes,
     };
   } catch (error) {
     // Si falla la validación automática, conservamos

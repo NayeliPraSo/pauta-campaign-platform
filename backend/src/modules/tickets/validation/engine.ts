@@ -11,6 +11,7 @@ import { validatePurchaseDateRange } from "./purchaseDateRange";
 import { validateAllowedMerchants } from "./allowedMerchants";
 import { validateRequiredProducts } from "./requiredProducts";
 import { validateDuplicateTicket } from "./duplicateTicket";
+import { validateFraudDetection } from "./fraudDetection";
 
 export function validateTicket(
   ticket: TicketData,
@@ -53,6 +54,10 @@ export function validateTicket(
 
       case "duplicate_ticket":
         result = validateDuplicateTicket(rule, ticket);
+        break;
+
+      case "fraud_detection":
+        result = validateFraudDetection(rule, ticket);
         break;  
 
       default:

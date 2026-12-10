@@ -344,6 +344,7 @@ export function validateCampaignConfig(
     allowedMerchants,
     requiredProducts,
     duplicateTicket,
+    fraudDetection,
   } = rules;
 
   // Valida las propiedades comunes de todas las reglas antes
@@ -371,6 +372,11 @@ export function validateCampaignConfig(
   validateRuleOptions(
     duplicateTicket,
     "duplicateTicket",
+  );
+
+  validateRuleOptions(
+    fraudDetection,
+    "fraudDetection",
   );
 
   // Valida la vigencia de compra.
@@ -463,6 +469,7 @@ export function buildCampaignValidationRules(
     allowedMerchants,
     requiredProducts,
     duplicateTicket,
+    fraudDetection,
   } = config.tickets.validationRules;
 
   // El validador de comercios utiliza un objeto que relaciona
@@ -545,6 +552,16 @@ export function buildCampaignValidationRules(
       failure_action:
         duplicateTicket.failureAction,
       is_enabled: duplicateTicket.enabled,
+    },
+
+    // La detección de fraude utiliza la clasificación de Veryfi
+    // y no requiere parámetros adicionales de configuración.
+    {
+      rule_type: "fraud_detection",
+      configuration: {},
+      failure_action:
+        fraudDetection.failureAction,
+      is_enabled: fraudDetection.enabled,
     },
   ];
 }

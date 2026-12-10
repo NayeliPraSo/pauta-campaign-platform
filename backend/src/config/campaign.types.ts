@@ -124,6 +124,15 @@ export interface DuplicateTicketConfig
   extends ValidationRuleConfig {}
 
 /**
+ * Configuración de la regla de detección de posibles fraudes.
+ *
+ * Utiliza la clasificación proporcionada por Veryfi y no
+ * requiere parámetros adicionales de configuración.
+ */
+export interface FraudDetectionConfig
+  extends ValidationRuleConfig {}
+
+/**
  * Agrupa las reglas de validación de comprobantes disponibles
  * en la plataforma.
  *
@@ -145,6 +154,9 @@ export interface TicketValidationRulesConfig {
 
   /** Validación de comprobantes duplicados. */
   duplicateTicket: DuplicateTicketConfig;
+
+  /** Validación de la clasificación de fraude de Veryfi. */
+  fraudDetection: FraudDetectionConfig;
 }
 
 /**

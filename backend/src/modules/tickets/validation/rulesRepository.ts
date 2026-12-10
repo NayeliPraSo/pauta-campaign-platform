@@ -21,6 +21,7 @@ const supportedRuleTypes: ValidationRuleType[] = [
   "allowed_merchants",
   "required_products",
   "duplicate_ticket",
+  "fraud_detection",
 ];
 
 function isValidationRuleType(

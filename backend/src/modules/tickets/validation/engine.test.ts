@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { validateTicket } from "./engine";
-import type { ValidationRule } from "./types";
+import type { ValidationRule, VeryfiFraudDecision, } from "./types";
 
 const minimumAmountRule: ValidationRule = {
   id: "1",
@@ -377,4 +377,306 @@ test("No aprueba si falta comprobar duplicados", () => {
 
   assert.equal(result.status, "requires_review");
   assert.equal(result.results[0]?.passed, null);
+});
+// Regla de detección de fraude utilizada en las pruebas del motor.
+const fraudRule: ValidationRule = {
+  id: "6",
+  rule_type: "fraud_detection",
+  configuration: {},
+  failure_action: "requires_review",
+  is_enabled: true,
+};
+
+// Verificar que una regla deshabilitada no afecte la decisión.
+test("Omite la detección de fraude cuando está deshabilitada", () => {
+  const disabledFraudRule: ValidationRule = {
+    ...fraudRule,
+    failure_action: "rejected",
+    is_enabled: false,
+  };
+
+  const result = validateTicket(
+    {
+      total_amount: 200,
+      currency: "MXN",
+      veryfi_fraud_decision: "Fraud",
+    },
+    [minimumAmountRule, disabledFraudRule],
+  );
+
+  assert.equal(result.status, "approved");
+  assert.equal(result.results.length, 1);
+  assert.equal(result.results[0]?.rule_type, "minimum_amount");
+  assert.equal(result.results[0]?.passed, true);
+});
+
+test("Aprueba un ticket clasificado como Not Fraud", () => {
+  const result = validateTicket(
+    {
+      veryfi_fraud_decision: "Not Fraud",
+    },
+    [fraudRule],
+  );
+
+  assert.equal(result.status, "approved");
+  assert.equal(result.results.length, 1);
+  assert.equal(result.results[0]?.rule_id, fraudRule.id);
+  assert.equal(result.results[0]?.rule_type, "fraud_detection");
+  assert.equal(result.results[0]?.passed, true);
+});
+
+test("Rechaza un ticket clasificado como Fraud cuando la acción es rejected", () => {
+  const rejectFraudRule: ValidationRule = {
+    ...fraudRule,
+    failure_action: "rejected",
+  };
+
+  const result = validateTicket(
+    {
+      veryfi_fraud_decision: "Fraud",
+    },
+    [rejectFraudRule],
+  );
+
+  assert.equal(result.status, "rejected");
+  assert.equal(result.results[0]?.passed, false);
+});
+
+test("Solicita revisión de un ticket clasificado como Fraud cuando la acción es requires_review", () => {
+  const result = validateTicket(
+    {
+      veryfi_fraud_decision: "Fraud",
+    },
+    [fraudRule],
+  );
+
+  assert.equal(result.status, "requires_review");
+  assert.equal(result.results[0]?.passed, false);
+});
+
+// Una clasificación inconclusa requiere revisión,
+// independientemente de la acción configurada.
+test("Solicita revisión cuando Veryfi devuelve Requires Review", () => {
+  const result = validateTicket(
+    {
+      veryfi_fraud_decision: "Requires Review",
+    },
+    [fraudRule],
+  );
+
+  assert.equal(result.status, "requires_review");
+  assert.equal(result.results[0]?.passed, null);
+});
+
+test("Solicita revisión con Requires Review incluso cuando la acción es rejected", () => {
+  const rejectFraudRule: ValidationRule = {
+    ...fraudRule,
+    failure_action: "rejected",
+  };
+
+  const result = validateTicket(
+    {
+      veryfi_fraud_decision: "Requires Review",
+    },
+    [rejectFraudRule],
+  );
+
+  assert.equal(result.status, "requires_review");
+  assert.equal(result.results[0]?.passed, null);
+});
+
+test("Solicita revisión cuando falta la clasificación de fraude", () => {
+  const rejectFraudRule: ValidationRule = {
+    ...fraudRule,
+    failure_action: "rejected",
+  };
+
+  const result = validateTicket(
+    {},
+    [rejectFraudRule],
+  );
+
+  assert.equal(result.status, "requires_review");
+  assert.equal(result.results[0]?.passed, null);
+});
+
+test("Solicita revisión cuando la clasificación de fraude es nula", () => {
+  const result = validateTicket(
+    {
+      veryfi_fraud_decision: null,
+    },
+    [fraudRule],
+  );
+
+  assert.equal(result.status, "requires_review");
+  assert.equal(result.results[0]?.passed, null);
+});
+
+test("Solicita revisión ante una clasificación de fraude desconocida", () => {
+  const result = validateTicket(
+    {
+      veryfi_fraud_decision: "Unknown" as VeryfiFraudDecision,
+    },
+    [fraudRule],
+  );
+
+  assert.equal(result.status, "requires_review");
+  assert.equal(result.results[0]?.passed, null);
+});
+
+// Verificar la interacción con las demás reglas de participación.
+test("Aprueba cuando se cumplen las reglas de participación y fraude", () => {
+  const result = validateTicket(
+    {
+      total_amount: 200,
+      currency: "MXN",
+      purchase_date: "2026-11-15",
+      veryfi_fraud_decision: "Not Fraud",
+    },
+    [...rules, fraudRule],
+  );
+
+  assert.equal(result.status, "approved");
+  assert.equal(result.results.length, 3);
+  assert.ok(result.results.every((item) => item.passed === true));
+});
+
+test("Not Fraud no evita el rechazo por importe insuficiente", () => {
+  const result = validateTicket(
+    {
+      total_amount: 100,
+      currency: "MXN",
+      veryfi_fraud_decision: "Not Fraud",
+    },
+    [minimumAmountRule, fraudRule],
+  );
+
+  assert.equal(result.status, "rejected");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0]?.passed, false);
+  assert.equal(result.results[1]?.passed, true);
+});
+
+test("Not Fraud no evita la revisión cuando falta la fecha de compra", () => {
+  const result = validateTicket(
+    {
+      veryfi_fraud_decision: "Not Fraud",
+    },
+    [purchaseDateRule, fraudRule],
+  );
+
+  assert.equal(result.status, "requires_review");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0]?.passed, null);
+  assert.equal(result.results[1]?.passed, true);
+});
+
+test("El rechazo por importe tiene prioridad sobre la revisión por fraude", () => {
+  const result = validateTicket(
+    {
+      total_amount: 100,
+      currency: "MXN",
+      veryfi_fraud_decision: "Requires Review",
+    },
+    [fraudRule, minimumAmountRule],
+  );
+
+  assert.equal(result.status, "rejected");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0]?.passed, null);
+  assert.equal(result.results[1]?.passed, false);
+});
+
+// Verificar que fraude y duplicados se evalúen de forma independiente.
+test("Aprueba cuando no se detectan fraude ni duplicados", () => {
+  const result = validateTicket(
+    {
+      file_hash: validFileHash,
+      duplicate_ticket_id: null,
+      veryfi_duplicate_status: "not_duplicate",
+      veryfi_fraud_decision: "Not Fraud",
+    },
+    [duplicateRule, fraudRule],
+  );
+
+  assert.equal(result.status, "approved");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0]?.passed, true);
+  assert.equal(result.results[1]?.passed, true);
+});
+
+test("Rechaza por fraude aunque no se detecten duplicados", () => {
+  const rejectFraudRule: ValidationRule = {
+    ...fraudRule,
+    failure_action: "rejected",
+  };
+
+  const result = validateTicket(
+    {
+      file_hash: validFileHash,
+      duplicate_ticket_id: null,
+      veryfi_duplicate_status: "not_duplicate",
+      veryfi_fraud_decision: "Fraud",
+    },
+    [duplicateRule, rejectFraudRule],
+  );
+
+  assert.equal(result.status, "rejected");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0]?.passed, true);
+  assert.equal(result.results[1]?.passed, false);
+});
+
+test("Not Fraud no evita el rechazo de un ticket duplicado", () => {
+  const result = validateTicket(
+    {
+      file_hash: validFileHash,
+      duplicate_ticket_id: "15",
+      veryfi_fraud_decision: "Not Fraud",
+    },
+    [duplicateRule, fraudRule],
+  );
+
+  assert.equal(result.status, "rejected");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0]?.passed, false);
+  assert.equal(result.results[1]?.passed, true);
+});
+
+test("El rechazo por duplicado tiene prioridad sobre la revisión por fraude", () => {
+  const result = validateTicket(
+    {
+      file_hash: validFileHash,
+      duplicate_ticket_id: "15",
+      veryfi_fraud_decision: "Fraud",
+    },
+    [duplicateRule, fraudRule],
+  );
+
+  assert.equal(result.status, "rejected");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0]?.passed, false);
+  assert.equal(result.results[1]?.passed, false);
+});
+
+test("El rechazo por fraude tiene prioridad sobre la revisión por duplicados", () => {
+  const rejectFraudRule: ValidationRule = {
+    ...fraudRule,
+    failure_action: "rejected",
+  };
+
+  const result = validateTicket(
+    {
+      file_hash: validFileHash,
+      duplicate_ticket_id: null,
+      veryfi_duplicate_status: "requires_review",
+      veryfi_fraud_decision: "Fraud",
+    },
+    [duplicateRule, rejectFraudRule],
+  );
+
+  assert.equal(result.status, "rejected");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0]?.passed, null);
+  assert.equal(result.results[1]?.passed, false);
 });

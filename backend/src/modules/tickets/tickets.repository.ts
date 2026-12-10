@@ -1,6 +1,11 @@
 import { pool } from "../../database/connection.js";
 import type { TicketData } from "./validation/types.js";
 
+import {
+  getRejectionRuleTypesFromMetadata,
+  getTicketRejectionMessage,
+} from "./ticketMessages.js";
+
 export interface CreateTicketInput {
   participantId: string;
   originalFilename: string;
@@ -99,6 +104,10 @@ interface ParticipantTicketRow {
   purchase_date: string | null;
   total_amount: string | null;
   currency: string | null;
+
+  // Metadatos internos de la última decisión
+  // automática de rechazo del comprobante.
+  rejection_metadata?: unknown;
 }
 
 export type ListParticipantTicketsQuery = (
@@ -110,13 +119,18 @@ export type ListParticipantTicketsQuery = (
 
 function getParticipantTicketStatusMessage(
   status: string,
+  rejectionMetadata?: unknown,
 ): string | null {
   switch (status) {
     case "approved":
       return "Tu comprobante fue aprobado.";
 
     case "rejected":
-      return "Tu comprobante no cumple con las reglas de participación.";
+      return getTicketRejectionMessage(
+        getRejectionRuleTypesFromMetadata(
+          rejectionMetadata,
+        ),
+      );
 
     case "requires_review":
       return "Tu comprobante requiere una revisión adicional.";
@@ -140,18 +154,36 @@ export async function listParticipantTickets(
   const result = await query(
     `
       SELECT
-        id::text AS id,
-        original_filename,
-        mime_type,
-        status,
-        created_at,
-        merchant_name,
-        TO_CHAR(purchase_date, 'YYYY-MM-DD') AS purchase_date,
-        total_amount::text AS total_amount,
-        currency
-      FROM tickets
-      WHERE participant_id = $1
-      ORDER BY created_at DESC, id DESC
+        t.id::text AS id,
+        t.original_filename,
+        t.mime_type,
+        t.status,
+        t.created_at,
+        t.merchant_name,
+        TO_CHAR(t.purchase_date, 'YYYY-MM-DD') AS purchase_date,
+        t.total_amount::text AS total_amount,
+        t.currency,
+        CASE
+          WHEN t.status = 'rejected'
+            AND latest_review.review_type = 'automatic'
+            AND latest_review.new_status = 'rejected'
+          THEN latest_review.metadata
+          ELSE NULL
+        END AS rejection_metadata
+      FROM tickets AS t
+      LEFT JOIN LATERAL (
+        SELECT
+          tr.review_type,
+          tr.new_status,
+          tr.metadata
+        FROM ticket_reviews AS tr
+        WHERE tr.ticket_id = t.id
+          AND t.status = 'rejected'
+        ORDER BY tr.created_at DESC, tr.id DESC
+        LIMIT 1
+      ) AS latest_review ON TRUE
+      WHERE t.participant_id = $1
+      ORDER BY t.created_at DESC, t.id DESC
     `,
     [participantId],
   );
@@ -171,6 +203,7 @@ export async function listParticipantTickets(
     currency: row.currency,
     statusMessage: getParticipantTicketStatusMessage(
       row.status,
+      row.rejection_metadata,
     ),
   }));
 }

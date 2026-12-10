@@ -246,7 +246,7 @@ test("Valida la configuración antes de conectar a PostgreSQL", async () => {
  * Verifica el inicio de la transacción, el bloqueo de tabla,
  * la consulta de reglas, las inserciones y la confirmación.
  */
-test("Inicializa las cinco reglas cuando la tabla está vacía", async () => {
+test("Inicializa las seis reglas cuando la tabla está vacía", async () => {
   const mock = createClientMock();
 
   const result = await initializeCampaign(
@@ -256,10 +256,10 @@ test("Inicializa las cinco reglas cuando la tabla está vacía", async () => {
 
   assert.deepEqual(result, {
     status: "initialized",
-    ruleCount: 5,
+    ruleCount: 6,
   });
 
-  assert.equal(mock.insertCount, 5);
+  assert.equal(mock.insertCount, 6);
   assert.equal(mock.releaseCount, 1);
 
   assert.equal(
@@ -330,23 +330,39 @@ test("Inserta las reglas con los parámetros esperados", async () => {
  * durante la inicialización, conservando su estado original.
  */
 test("Conserva las reglas deshabilitadas durante la inicialización", async () => {
-  const mock = createClientMock();
+    const mock = createClientMock();
 
-  await initializeCampaign(
-    createConfig(),
-    mock.connect,
-  );
+    await initializeCampaign(
+      createConfig(),
+      mock.connect,
+    );
 
-  const dateRule = mock.parameters.find(
-    (values) =>
-      values[0] === "purchase_date_range",
-  );
+    const dateRule = mock.parameters.find(
+      (values) =>
+        values[0] === "purchase_date_range",
+    );
 
-  assert.ok(dateRule);
+    const fraudRule = mock.parameters.find(
+      (values) =>
+        values[0] === "fraud_detection",
+    );
 
-  // El cuarto parámetro corresponde a is_enabled.
-  assert.equal(dateRule[3], false);
-});
+    assert.ok(dateRule);
+    assert.ok(fraudRule);
+
+    // El cuarto parámetro corresponde a is_enabled.
+    assert.equal(dateRule[3], false);
+    assert.equal(fraudRule[3], false);
+
+    // Comprueba los parámetros completos de la regla de fraude
+    // definidos en la configuración base de la plataforma.
+    assert.deepEqual(fraudRule, [
+      "fraud_detection",
+      "{}",
+      "requires_review",
+      false,
+    ]);
+  });
 
 // ============================================================
 // Idempotencia de la inicialización
@@ -368,7 +384,7 @@ test("No modifica las reglas cuando la configuración es idéntica", async () =>
 
   assert.deepEqual(result, {
     status: "unchanged",
-    ruleCount: 5,
+    ruleCount: 6,
   });
 
   assert.equal(mock.insertCount, 0);
@@ -667,6 +683,205 @@ test("Detecta reglas adicionales no contempladas en la configuración", async ()
 
   assert.equal(mock.insertCount, 0);
 });
+/**
+ * Simula una campaña inicializada antes de incorporar
+ * la sexta regla de detección de fraude.
+ *
+ * Comprueba que el inicializador detecte la regla faltante
+ * sin completar automáticamente la configuración existente.
+ */
+test("Detecta la ausencia de fraude sin insertar la regla automáticamente", async () => {
+  const existingRules =
+    createExistingRules().filter(
+      (rule) =>
+        rule.rule_type !== "fraud_detection",
+    );
+
+  // Representa una campaña inicializada durante A4.
+  assert.equal(existingRules.length, 5);
+
+  const originalRules = structuredClone(existingRules);
+
+  const mock = createClientMock({
+    existingRules,
+  });
+
+  await assert.rejects(
+    () =>
+      initializeCampaign(
+        createConfig(),
+        mock.connect,
+      ),
+    (error: unknown) => {
+      assert.ok(
+        error instanceof
+          CampaignInitializationConflictError,
+      );
+
+      assert.deepEqual(
+        error.differences,
+        [
+          "fraud_detection: regla faltante.",
+        ],
+      );
+
+      return true;
+    },
+  );
+
+  // No debe completar ni modificar las reglas existentes.
+  assert.equal(mock.insertCount, 0);
+
+  assert.ok(
+    !mock.statements.some(
+      (statement) =>
+        /^(INSERT|UPDATE|DELETE)\b/i.test(statement),
+    ),
+  );
+
+  assert.deepEqual(existingRules, originalRules);
+
+  assert.equal(
+    mock.statements.at(-1),
+    "ROLLBACK",
+  );
+
+  assert.ok(
+    !mock.statements.includes("COMMIT"),
+  );
+
+  assert.equal(mock.releaseCount, 1);
+});
+
+/**
+ * Comprueba que una política de fraude previamente almacenada
+ * no sea sustituida automáticamente por la configuración base.
+ */
+test("Detecta diferencias en la acción de incumplimiento de fraude", async () => {
+  const existingRules = createExistingRules();
+
+  const rule = existingRules.find(
+    (item) =>
+      item.rule_type === "fraud_detection",
+  );
+
+  assert.ok(rule);
+
+  // Simula una campaña con una política de rechazo diferente.
+  rule.failure_action = "rejected";
+
+  const originalRules = structuredClone(existingRules);
+
+  const mock = createClientMock({
+    existingRules,
+  });
+
+  await assert.rejects(
+    () =>
+      initializeCampaign(
+        createConfig(),
+        mock.connect,
+      ),
+    (error: unknown) => {
+      assert.ok(
+        error instanceof
+          CampaignInitializationConflictError,
+      );
+
+      assert.deepEqual(
+        error.differences,
+        [
+          "fraud_detection: acción de incumplimiento diferente.",
+        ],
+      );
+
+      return true;
+    },
+  );
+
+  assert.equal(mock.insertCount, 0);
+
+  assert.ok(
+    !mock.statements.some(
+      (statement) =>
+        /^(INSERT|UPDATE|DELETE)\b/i.test(statement),
+    ),
+  );
+
+  assert.deepEqual(existingRules, originalRules);
+
+  assert.equal(
+    mock.statements.at(-1),
+    "ROLLBACK",
+  );
+
+  assert.equal(mock.releaseCount, 1);
+});
+
+/**
+ * Comprueba que el inicializador no deshabilite automáticamente
+ * la detección de fraude de una campaña existente.
+ */
+test("Detecta diferencias en el estado de habilitación de fraude", async () => {
+  const existingRules = createExistingRules();
+
+  const rule = existingRules.find(
+    (item) =>
+      item.rule_type === "fraud_detection",
+  );
+
+  assert.ok(rule);
+
+  // Simula una campaña que tiene habilitada la regla de fraude.
+  rule.is_enabled = true;
+
+  const originalRules = structuredClone(existingRules);
+
+  const mock = createClientMock({
+    existingRules,
+  });
+
+  await assert.rejects(
+    () =>
+      initializeCampaign(
+        createConfig(),
+        mock.connect,
+      ),
+    (error: unknown) => {
+      assert.ok(
+        error instanceof
+          CampaignInitializationConflictError,
+      );
+
+      assert.deepEqual(
+        error.differences,
+        [
+          "fraud_detection: estado de habilitación diferente.",
+        ],
+      );
+
+      return true;
+    },
+  );
+
+  assert.equal(mock.insertCount, 0);
+
+  assert.ok(
+    !mock.statements.some(
+      (statement) =>
+        /^(INSERT|UPDATE|DELETE)\b/i.test(statement),
+    ),
+  );
+
+  assert.deepEqual(existingRules, originalRules);
+
+  assert.equal(
+    mock.statements.at(-1),
+    "ROLLBACK",
+  );
+
+  assert.equal(mock.releaseCount, 1);
+});
 
 // ============================================================
 // Manejo de errores y control de transacciones
@@ -896,6 +1111,63 @@ test("Conserva la conexión si ROLLBACK finaliza correctamente", async () => {
 
   // La conexión se libera normalmente porque
   // la reversión finalizó sin errores.
+  assert.equal(mock.releaseCount, 1);
+  assert.equal(mock.discardCount, 0);
+});
+/**
+ * Simula un error durante la inserción de la sexta regla,
+ * después de insertar correctamente las cinco anteriores.
+ *
+ * Comprueba que el inicializador solicite la reversión
+ * de toda la transacción y no confirme una configuración
+ * parcialmente inicializada.
+ */
+test("Revierte la transacción si falla la inserción de fraude", async () => {
+  const mock = createClientMock({
+    failOnInsertNumber: 6,
+  });
+
+  await assert.rejects(
+    () =>
+      initializeCampaign(
+        createConfig(),
+        mock.connect,
+      ),
+    /Error simulado de inserción/,
+  );
+
+  // Se deben haber intentado insertar las seis reglas.
+  assert.equal(mock.insertCount, 6);
+
+  const insertedParameters =
+    mock.parameters.filter(
+      (_, index) =>
+        mock.statements[index].startsWith(
+          "INSERT INTO validation_rules",
+        ),
+    );
+
+  // Comprueba que la inserción fallida corresponda a fraude.
+  assert.deepEqual(
+    insertedParameters.at(-1),
+    [
+      "fraud_detection",
+      "{}",
+      "requires_review",
+      false,
+    ],
+  );
+
+  assert.equal(
+    mock.statements.at(-1),
+    "ROLLBACK",
+  );
+
+  // No debe confirmarse una inicialización parcial.
+  assert.ok(
+    !mock.statements.includes("COMMIT"),
+  );
+
   assert.equal(mock.releaseCount, 1);
   assert.equal(mock.discardCount, 0);
 });

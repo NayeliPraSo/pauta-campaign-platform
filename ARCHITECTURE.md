@@ -147,10 +147,34 @@ Restricciones:
 | `allowed_merchants`   | `merchants`, `aliases`                                         |
 | `required_products`   | `products`, `minimum_quantity`                                 |
 | `duplicate_ticket`    | Objeto vacío; utiliza los datos de duplicidad del comprobante. |
+| `fraud_detection`     | Objeto vacío; utiliza la clasificación de fraude de Veryfi.    |
 
 Los rangos de fechas de compra son inclusivos y utilizan fechas normalizadas al formato `YYYY-MM-DD`.
 
 Los comercios y productos admiten alias configurables. La cantidad mínima de productos se calcula sumando las cantidades de los productos elegibles.
+
+### Regla de detección de fraude — A5.1
+
+Durante A5.1 se incorporó una sexta regla de validación denominada `fraud_detection`.
+
+La regla utiliza el modelo de persistencia existente de `validation_rules`:
+
+| Campo            | Valor predeterminado |
+| ---------------- | -------------------- |
+| `rule_type`      | `fraud_detection`    |
+| `configuration`  | Objeto JSON vacío.   |
+| `failure_action` | `requires_review`    |
+| `is_enabled`     | `false`              |
+
+Los valores anteriores corresponden a la configuración predeterminada de la plantilla base y podrán modificarse según los requisitos de cada campaña. En el ambiente actual de pruebas, PostgreSQL conserva la regla habilitada con acción `rejected`, por decisión del usuario. No ejecutar `campaign:init` mientras exista esta diferencia intencional.
+
+La configuración de negocio incorpora la propiedad `fraudDetection` dentro de `tickets.validationRules`, con los parámetros `enabled` y `failureAction`.
+
+La regla no requiere parámetros adicionales para establecer puntuaciones, umbrales de riesgo o acciones individuales por señal de fraude.
+
+Se reutilizó la estructura de persistencia existente sin incorporar nuevas tablas ni columnas. Se verificó la compatibilidad de las restricciones de PostgreSQL.
+
+**Estado:** implementación y pruebas completadas.
 
 ### Flujo de inicialización
 
@@ -197,6 +221,16 @@ El comando `campaign:init` no sobrescribe, elimina ni completa parcialmente conf
 
 Se contempla un comando independiente `campaign:update` para actualizar explícitamente las reglas de campaña. Su implementación, auditoría, versionado y efectos sobre tickets anteriores están pendientes.
 
+La incorporación de `fraud_detection` durante A5.1 contempló tanto la inicialización de nuevas campañas como la incorporación controlada de la regla en campañas previamente inicializadas.
+
+Para las campañas existentes:
+
+- Se conservarán las reglas previamente registradas y sus configuraciones.
+- La incorporación de la nueva regla requerirá una operación explícita y autorizada.
+- No se modificará el comportamiento de `campaign:init` para completar automáticamente configuraciones parciales.
+- No se adelantará la implementación de `campaign:update`.
+- No se modificarán retroactivamente los estados ni los registros de auditoría de los comprobantes existentes.
+
 ## Evaluación automática de tickets
 
 ### Flujo de validación
@@ -241,6 +275,88 @@ La detección de archivos idénticos mediante SHA-256 se realiza antes de regist
 Esta protección opera independientemente de la habilitación de la regla `duplicate_ticket` y del estado del ticket original.
 
 Cuando la regla `duplicate_ticket` está habilitada, las señales de duplicidad proporcionadas por Veryfi se evalúan adicionalmente. Si no existe información suficiente para determinar de manera concluyente la duplicidad, el comprobante requiere revisión manual, salvo que otra regla determine su rechazo.
+
+### Evaluación de sospecha de fraude — A5.1
+
+La detección de fraude se integró como una regla adicional del motor de validación existente, independiente de la protección contra archivos idénticos y de la regla `duplicate_ticket`.
+
+#### Origen de los datos
+
+La clasificación se obtiene del campo `meta.fraud.decision` de la respuesta original de Veryfi.
+
+No se realizan solicitudes adicionales a Veryfi para evaluar esta regla.
+
+La respuesta OCR original continúa almacenándose en `tickets.ocr_data`, incluyendo las señales, puntuaciones, colores, atribuciones, detalles de fraude y advertencias de procesamiento disponibles.
+
+#### Flujo de evaluación
+
+1. Procesar el comprobante mediante Veryfi.
+2. Normalizar y persistir los datos OCR junto con la respuesta original.
+3. Consultar las reglas activas de la campaña.
+4. Obtener la clasificación de fraude cuando `fraud_detection` esté habilitada.
+5. Incorporar la clasificación a los datos utilizados por el motor de validación.
+6. Evaluar la regla junto con las demás reglas activas.
+7. Determinar el estado final del comprobante.
+8. Persistir la decisión automática y su registro de auditoría.
+
+#### Resultados de la regla
+
+| Clasificación de Veryfi         | Resultado | Comportamiento                                 |
+| ------------------------------- | --------- | ---------------------------------------------- |
+| `Not Fraud`                     | `true`    | La regla se cumple.                            |
+| `Fraud`                         | `false`   | Se aplica la acción configurada para la regla. |
+| `Requires Review`               | `null`    | Requiere revisión manual.                      |
+| Ausente, inválida o desconocida | `null`    | Requiere revisión manual.                      |
+
+La clasificación `Fraud` representa un incumplimiento del criterio de riesgo configurado por campaña, no una demostración concluyente de fraude.
+
+La clasificación `Not Fraud` no garantiza la autenticidad del comprobante ni implica su aprobación automática.
+
+Cuando la regla esté deshabilitada, no participará en la evaluación automática del comprobante.
+
+#### Integración con el motor de validación
+
+- Se conservará el contrato de resultados `true`, `false` y `null` del motor existente.
+- Se conservarán las acciones de incumplimiento `rejected` y `requires_review`.
+- Un incumplimiento cuya acción configurada sea `rejected` tendrá prioridad sobre los resultados que requieran revisión manual.
+- La regla de fraude no sustituirá ni invalidará los resultados de las demás reglas activas.
+- Las señales individuales, puntuaciones y advertencias de procesamiento OCR no modificarán directamente el resultado de la regla.
+- No se incorporarán algoritmos propios de detección de fraude ni umbrales adicionales de riesgo durante A5.1.
+
+#### Persistencia y auditoría
+
+El resultado de `fraud_detection` forma parte de los resultados de validación almacenados en `ticket_reviews.metadata`.
+
+La decisión automática y su registro de auditoría continúan realizándose dentro de una misma transacción.
+
+La incorporación de esta regla no generará reevaluaciones automáticas de comprobantes registrados anteriormente.
+
+#### Integración administrativa prevista para A6
+
+La revisión administrativa podrá consultar la información de fraude conservada en la respuesta OCR original y los resultados de la validación automática.
+
+Un administrador podrá revertir un rechazo automático por sospecha de fraude cuando determine que el comprobante es legítimo y cumple las demás reglas aplicables.
+
+La reversión requerirá una justificación obligatoria y un nuevo registro de auditoría, sin sobrescribir ni eliminar la decisión automática original.
+
+La presentación de señales, puntuaciones, detalles y advertencias en la interfaz administrativa se definirá durante A6.
+
+**Estado:** implementación y pruebas completadas.
+
+### Mensajes públicos de rechazo
+
+El módulo `tickets` utiliza `ticketMessages.ts` para generar mensajes públicos a partir de las reglas que determinaron el rechazo automático.
+
+- El servicio identifica los incumplimientos cuya acción configurada es `rejected`.
+- Los tipos de reglas determinantes se almacenan en `ticket_reviews.metadata.rejectionRuleTypes`.
+- La respuesta de registro utiliza el campo `message`.
+- El historial del participante utiliza el campo `statusMessage`.
+- El repositorio consulta la última decisión registrada y recupera los motivos únicamente si corresponde a un rechazo automático.
+- Los registros históricos sin motivos explícitos utilizan un mensaje específico únicamente cuando existe un solo incumplimiento concluyente en la evaluación correspondiente.
+- Los casos ambiguos o inválidos utilizan un mensaje genérico.
+- El frontend conserva los saltos de línea mediante `white-space: pre-line` y utiliza `textContent` para presentar los mensajes.
+
+No se modificaron los contratos públicos de la API ni se incorporaron nuevas tablas o columnas para esta funcionalidad.
 
 ## Invariantes
 

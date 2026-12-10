@@ -16,6 +16,7 @@ import {
 } from "./tickets.service.js";
 
 import { listParticipantTickets } from "./tickets.repository.js";
+import { getTicketRejectionMessage } from "./ticketMessages.js";
 
 export interface TicketsRouterDependencies {
   authenticate?: RequestHandler;
@@ -26,13 +27,16 @@ export interface TicketsRouterDependencies {
 function getTicketRegistrationMessage(
   status: string,
   ocrStatus: "processed" | "pending",
+  rejectionRuleTypes?: unknown,
 ): string {
   switch (status) {
     case "approved":
       return "Tu comprobante fue registrado y aprobado correctamente.";
 
     case "rejected":
-      return "Tu comprobante fue registrado, pero no cumple con las reglas de participación.";
+      return getTicketRejectionMessage(
+        rejectionRuleTypes,
+      );
 
     case "requires_review":
       return "Tu comprobante fue registrado y será revisado.";
@@ -123,6 +127,7 @@ export function createTicketsRouter(
           message: getTicketRegistrationMessage(
             ticket.status,
             ticket.ocrStatus,
+            ticket.rejectionRuleTypes,
           ),
           data: {
             id: ticket.id,
