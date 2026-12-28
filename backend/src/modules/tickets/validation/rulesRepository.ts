@@ -1,5 +1,9 @@
 
 import { pool } from "../../../database/connection";
+import type {
+  Pool,
+  PoolClient,
+} from "pg";
 
 import type {
   ValidationRule,
@@ -39,10 +43,19 @@ function isFailureAction(
   );
 }
 
-export async function getActiveValidationRules(): Promise<
-  ValidationRule[]
-> {
-  const result = await pool.query<ValidationRuleRow>(`
+/**
+ * Recuperar las reglas de validación activas de la campaña.
+ *
+ * Permite utilizar una conexión existente cuando la consulta
+ * forma parte de una transacción.
+ *
+ * Si no se proporciona una conexión, utiliza el pool general
+ * para conservar el comportamiento del procesamiento automático.
+ */
+export async function getActiveValidationRules(
+  client: Pool | PoolClient = pool,
+): Promise<ValidationRule[]> {
+  const result = await client.query<ValidationRuleRow>(`
     SELECT
       id::text,
       rule_type,

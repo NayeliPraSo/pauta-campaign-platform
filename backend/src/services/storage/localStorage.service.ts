@@ -1,6 +1,13 @@
 
 import { randomUUID } from "node:crypto";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+
+import {
+  mkdir,
+  open,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 
 import type {
@@ -97,6 +104,115 @@ export class LocalStorageService implements StorageService {
     return {
       key: filename,
     };
+  }
+
+    /**
+   * Recuperar un comprobante almacenado de forma privada.
+   *
+   * Valida la referencia interna, impide seguir enlaces simbólicos
+   * en el archivo final y comprueba su tamaño y contenido.
+   *
+   * La autorización del usuario debe verificarse antes de invocar
+   * este método desde un endpoint.
+   */
+  async read(
+    key: string,
+    expectedMimeType: string,
+  ): Promise<Buffer> {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|jpg|png)$/.test(
+        key,
+      )
+    ) {
+      throw new Error(
+        "La referencia del archivo es inválida.",
+      );
+    }
+
+    const extension = path.extname(key);
+
+    const storedMimeType =
+      extension === ".pdf"
+        ? "application/pdf"
+        : extension === ".jpg"
+          ? "image/jpeg"
+          : "image/png";
+
+    if (storedMimeType !== expectedMimeType) {
+      throw new Error(
+        "El tipo de archivo almacenado es inconsistente.",
+      );
+    }
+
+    // Abrir el archivo sin seguir enlaces simbólicos.
+    // O_NONBLOCK evita quedar bloqueado al abrir archivos especiales.
+    const file = await open(
+      path.join(this.storageRoot, key),
+      constants.O_RDONLY |
+        constants.O_NOFOLLOW |
+        constants.O_NONBLOCK,
+    );
+
+    try {
+      const stats = await file.stat();
+
+      if (
+        !stats.isFile() ||
+        stats.size === 0 ||
+        stats.size > MAX_FILE_SIZE
+      ) {
+        throw new Error(
+          "El archivo almacenado no es válido.",
+        );
+      }
+
+      // Limitar la lectura incluso si el archivo cambia de tamaño
+      // después de consultar sus atributos.
+      const buffer = Buffer.alloc(stats.size + 1);
+
+      let bytesRead = 0;
+
+      while (bytesRead < buffer.length) {
+        const result = await file.read(
+          buffer,
+          bytesRead,
+          buffer.length - bytesRead,
+          bytesRead,
+        );
+
+        if (result.bytesRead === 0) {
+          break;
+        }
+
+        bytesRead += result.bytesRead;
+      }
+
+      if (bytesRead !== stats.size) {
+        throw new Error(
+          "El archivo cambió durante su lectura.",
+        );
+      }
+
+      const content = buffer.subarray(
+        0,
+        bytesRead,
+      );
+
+      const validation = validateTicketFile(
+        content,
+        expectedMimeType,
+      );
+
+      if (!validation.valid) {
+        throw new Error(
+          "El contenido almacenado no es válido.",
+        );
+      }
+
+      return content;
+    } finally {
+      await file.close();
+    }
   }
 
   async delete(key: string): Promise<void> {

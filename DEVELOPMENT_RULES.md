@@ -51,12 +51,16 @@
 - Verificar TypeScript, build y pruebas existentes antes de declarar una etapa terminada.
 - Documentar comandos exactos y variables de entorno requeridas; usar `.env.example` sin valores reales.
 - Mantener migraciones versionadas y reversibles cuando sea viable; nunca modificar producción por suposición.
+- El entorno actual de pruebas es WSL local, con una única base de datos PostgreSQL. Para las pruebas acordadas en ese entorno no solicitar respaldos adicionales; utilizar registros temporales, limpieza específica y restauración de la configuración modificada. No extrapolar esta decisión a producción.
+- Al finalizar una modificación de varios archivos, después de las verificaciones y actualización de la documentación, revisar los cambios con Git, realizar un commit descriptivo y un push al remoto correspondiente. Verificar la sincronización de la rama; no incluir secretos, archivos de prueba temporales ni cambios ajenos a la tarea. Si el asistente no tiene acceso al repositorio local, proporcionar los comandos y esperar su salida antes de declarar el cierre.
 
 ## Comunicación
 
 - Responder en español, con pasos concretos y sin explicaciones excesivas.
 - Preferir diffs o cambios localizados; entregar archivos completos solo si el usuario lo pide o facilita la revisión.
 - Señalar claramente qué es decisión confirmada, propuesta o pendiente.
+- Utilizar `grep` en lugar de `rg` para búsquedas en terminal; adaptar los comandos al shell fish y evitar instalaciones que requieran privilegios de administrador.
+- Cuando se solicite un archivo completo de código o documentación, entregarlo en un solo bloque o como archivo descargable, no fragmentarlo innecesariamente.
 
 ## Documentación y comentarios del código
 

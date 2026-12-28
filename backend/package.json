@@ -9,7 +9,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "db:migrate": "tsx src/database/migrate.ts",
-    "campaign:init": "tsx src/database/initializeCampaign.ts"
+    "campaign:init": "tsx src/database/initializeCampaign.ts",
+    "admin:create": "tsx src/modules/admin/scripts/createAdmin.ts"
 },
   "keywords": [],
   "author": "",

@@ -69,7 +69,7 @@
 - No se implementarán umbrales propios de riesgo, algoritmos adicionales ni acciones independientes por tipo de fraude durante A5.1.
 - El resultado de la regla se incorporará al registro de auditoría de la validación automática.
 - La incorporación de la regla tendrá efectos prospectivos sobre los nuevos comprobantes. No se ejecutarán reevaluaciones automáticas ni modificaciones retroactivas de estados o registros de auditoría existentes.
-- Durante A6 se permitirá revertir un rechazo automático por sospecha de fraude cuando un administrador determine que el comprobante es legítimo y cumple las demás reglas aplicables.
+- Durante A6.3 se implementó la reversión justificada de un rechazo automático por sospecha de fraude cuando un administrador determine que el comprobante es legítimo y cumple las demás reglas aplicables.
 - La reversión administrativa requerirá una justificación obligatoria y conservará la decisión automática original junto con la nueva decisión manual en el historial de auditoría.
 - La integración de Veryfi Lens y los mecanismos adicionales de identificación de dispositivos y seguimiento de frecuencia de envíos quedan fuera del alcance de A5.1.
 
@@ -92,6 +92,36 @@
 
 **Estado:** implementación y pruebas completadas.
 
+### Revisión administrativa de comprobantes — A6.1 a A6.3
+
+- Las cuentas y sesiones administrativas son independientes de las cuentas de participantes. No existe registro público de administradores en el alcance actual.
+- La autorización administrativa se verifica en la API; las operaciones de escritura requieren además un origen de solicitud permitido. La identidad del revisor se obtiene de la sesión, nunca del cuerpo de la solicitud.
+- Se permite consultar la lista de comprobantes, el detalle con evidencia OCR e historial, y el archivo original mediante rutas administrativas protegidas.
+- Los únicos campos editables durante una corrección son comercio, fecha de compra, importe total, moneda, folio y productos. No se permite modificar directamente el estado, el archivo original, el hash, el OCR ni el participante mediante el endpoint de corrección.
+- Los campos escalares opcionales admiten `null`; un arreglo vacío de productos expresa ausencia de productos corregidos. `corrected_products = NULL` representa la ausencia de una corrección de productos y permite utilizar el OCR original.
+- Toda corrección y decisión manual exige una justificación no vacía y la versión vigente del comprobante (`expectedVersion`). Las intervenciones concurrentes con la misma versión no pueden sobrescribirse entre sí.
+- Transiciones permitidas:
+
+| Estado actual     | Corregir | Aprobar       | Rechazar |
+| ----------------- | -------- | ------------- | -------- |
+| `pending`         | Sí       | Sí, si cumple | Sí       |
+| `processing`      | No       | No            | No       |
+| `requires_review` | Sí       | Sí, si cumple | Sí       |
+| `approved`        | Sí       | No            | Sí       |
+| `rejected`        | Sí       | Sí, si cumple | No       |
+
+- Corregir un comprobante no lo aprueba automáticamente. Si ya estaba aprobado, se evalúan nuevamente las reglas activas; cuando deja de cumplir las condiciones de aprobación, pasa a `requires_review`.
+- La aprobación manual exige al menos una regla activa y el cumplimiento concluyente de todas las reglas activas distintas de `fraud_detection`, independientemente de su acción configurada ante incumplimiento.
+- **Opción A confirmada:** no se permite aprobar manualmente un duplicado confirmado ni un resultado de duplicidad no concluyente cuando está activa la regla correspondiente. Un duplicado de Veryfi confirmado contra un comprobante de la campaña bloquea la aprobación sin importar el estado del comprobante original.
+- La regla de fraude es la única excepción permitida para la aprobación manual justificada; una alerta o clasificación inconclusa nunca permite ignorar otras reglas. Una alerta no constituye una demostración concluyente de fraude.
+- Una corrección posterior de un comprobante aprobado puede conservar una excepción de fraude previamente autorizada solo cuando resulta aplicable a la aprobación vigente y el resultado de fraude sigue coincidiendo; no se reutilizan excepciones de aprobaciones anteriores invalidadas. Se registra la referencia de la revisión que autorizó la excepción.
+- El registro de la intervención y la actualización del comprobante son atómicos. El historial conserva administrador, motivo, estados, datos anteriores/posteriores y resultados de validación cuando corresponde.
+- La migración `010_add_ticket_manual_review.sql` incorpora productos corregidos, marca `manually_reviewed`, relación del revisor con `admins` y obligatoriedad del revisor en revisiones manuales.
+- La marca de intervención manual protege los datos y el estado frente a posteriores escrituras del procesamiento automático; la evidencia existente se conserva.
+- Los escenarios funcionales de A6.3 se verificaron en el ambiente local de pruebas, con datos sintéticos, sin solicitudes adicionales a Veryfi. No se efectuaron cambios en producción.
+
+**Estado:** A6.3 implementada y validada en el backend; pendientes de cierre general, compilación y registro/sincronización en Git. La presentación administrativa en Astro queda pendiente.
+
 ## Propuestas, no cerradas
 
 - Nombre definitivo del repositorio y paquetes.
@@ -104,7 +134,7 @@
 - Definición de los valores comerciales definitivos de cada campaña, incluidos los rangos de fechas de compra.
 - Estructura y campos SQL finales; `score_events` como opción para movimientos de puntos.
 - Almacenamiento privado de tickets y política de retención/eliminación.
-- Estrategia de autenticación y sesiones; proveedor SMTP.
+- Estrategia definitiva de autenticación y sesiones para producción; proveedor SMTP y recuperación de contraseña.
 - Reglas específicas de duplicados, umbrales de autoaprobación y límites de archivo.
 - Manejo de periodo si un ticket se sube cerca del cierre y se valida después.
 - Tratamiento de empate exacto también en tiempo, si llegara a ocurrir.

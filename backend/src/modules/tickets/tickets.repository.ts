@@ -296,6 +296,7 @@ export async function saveTicketOcrResult(
         updated_at = NOW()
       WHERE id = $1
         AND status = 'pending'
+        AND manually_reviewed = FALSE
       RETURNING id::text AS id
     `,
     [
@@ -376,6 +377,7 @@ export async function recordAutomaticTicketDecision(
           updated_at = NOW()
         WHERE id = $1
           AND status = 'pending'
+          AND manually_reviewed = FALSE
         RETURNING id::text AS id
       `,
       [

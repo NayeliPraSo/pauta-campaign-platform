@@ -318,6 +318,7 @@ test("Guarda el resultado OCR en el ticket indicado", async () => {
   assert.match(capturedSql, /currency = \$7/);
   assert.match(capturedSql, /WHERE id = \$1/);
   assert.match(capturedSql, /status = 'pending'/);
+  assert.match(capturedSql, /manually_reviewed = FALSE/);
   assert.doesNotMatch(capturedSql, /SET\s+status\s*=/);
 
   assert.deepEqual(capturedValues, [
@@ -514,6 +515,7 @@ test("Registra una aprobación automática en una transacción", async () => {
   );
 
   assert.match(mock.statements[1], /status = 'pending'/);
+  assert.match(mock.statements[1], /manually_reviewed = FALSE/);
   assert.match(mock.statements[1], /reviewed_at = CASE/);
   assert.match(mock.statements[2], /INSERT INTO ticket_reviews/);
 

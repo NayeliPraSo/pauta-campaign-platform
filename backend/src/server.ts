@@ -8,6 +8,12 @@ import helmet from "helmet";
 import { checkDatabaseConnection, pool } from "./database/connection.js";
 import { ticketsRouter } from "./modules/tickets/tickets.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import {
+  adminAuthRouter,
+} from "./modules/admin/auth/adminAuth.routes.js";
+import {
+  adminTicketsRouter,
+} from "./modules/admin/tickets/adminTickets.routes.js";
 
 const app = express();
 
@@ -25,6 +31,10 @@ app.use(
 app.use(express.json());
 app.use("/api/tickets", ticketsRouter);
 app.use("/api/auth", authRouter);
+// Rutas independientes de autenticación administrativa.
+app.use("/api/admin/auth", adminAuthRouter);
+// Consultas protegidas de comprobantes para administradores.
+app.use("/api/admin/tickets", adminTicketsRouter);
 
 app.get("/api/health", async (_req, res) => {
   try {

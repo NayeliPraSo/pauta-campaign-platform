@@ -15,7 +15,11 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - El flujo web de registro, procesamiento OCR, validación automática, persistencia, auditoría e historial de comprobantes ha sido verificado mediante pruebas integrales en el ambiente de pruebas.
 - La regla configurable de validación por sospecha de fraude basada en la clasificación proporcionada por Veryfi está implementada y probada.
 - Los participantes reciben mensajes públicos con los motivos determinantes del rechazo, sin exposición de información técnica interna.
-- La siguiente actividad es A6 — Bandeja administrativa y revisión manual. Sus decisiones específicas de implementación deberán confirmarse antes de iniciar.
+- A6 — Bandeja administrativa y revisión manual está en progreso. La autenticación administrativa (A6.1) y los servicios de consulta de comprobantes (A6.2) están implementados en el backend.
+- A6.3 — Corrección de datos y revisión manual: implementación del backend, migración 010 y pruebas unitarias, de regresión, integración y HTTP verificadas en el ambiente local.
+- La revisión manual conserva la evidencia OCR y el historial; solamente se permite aprobar si se cumplen las reglas activas, con la excepción justificada de la regla de fraude.
+- Pendientes de cierre de A6.3: comprobación general, compilación, revisión de cambios y commit/push. Después se continuará con las tareas restantes de A6, incluida la interfaz del panel administrativo.
+- La base de datos local de pruebas es única; no se requiere crear un respaldo para estas pruebas acordadas. Las pruebas de integración utilizan datos temporales y restauran la configuración de reglas. No se autoriza extender esta práctica a producción.
 
 ## Prioridades
 
@@ -33,7 +37,8 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - OCR de comprobantes: Veryfi.
 - Paquetes: pnpm.
 - Integración WhatsApp: adaptador posterior; no elegir proveedor ni API sin validar requisitos vigentes.
-- El usuario trabaja habitualmente en WSL Ubuntu y VS Code.
+- El usuario trabaja habitualmente en WSL Ubuntu, VS Code y fish, con pnpm; no dispone de permisos de administrador del equipo.
+- Utilizar `grep` para búsquedas en terminal. Después de finalizar y verificar una tarea que involucre varios archivos, registrar los cambios en Git y sincronizar la rama remota mediante commit y push.
 
 ## Modalidades de campaña contempladas
 
@@ -73,8 +78,13 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - Las señales, puntuaciones, atribuciones y detalles de fraude se conservarán como información de apoyo para la auditoría y la revisión administrativa.
 - Las advertencias de procesamiento OCR se mantendrán separadas de la evaluación automática de fraude.
 - La incorporación de la regla de detección de fraude no modificará retroactivamente los estados ni los registros de auditoría de los comprobantes existentes.
-- Los administradores podrán revertir un rechazo automático por sospecha de fraude cuando se determine que el comprobante es legítimo y cumple las demás reglas aplicables. La decisión deberá justificarse y conservarse en el historial de auditoría. Esta funcionalidad se implementará durante A6.
+- Los administradores podrán revertir un rechazo automático por sospecha de fraude cuando se determine que el comprobante es legítimo y cumple las demás reglas aplicables. La decisión deberá justificarse y conservarse en el historial de auditoría. Esta funcionalidad se implementó en el backend durante A6.3; no permite ignorar otras reglas incumplidas o inconclusas.
 - Guardar imagen original, respuesta original de Veryfi, datos normalizados y correcciones/historial.
+- Las correcciones administrativas autorizadas abarcan comercio, fecha, importe, moneda, folio y productos. No modifican archivo original, hash, documento OCR ni identidad del participante.
+- Los productos corregidos se almacenan por separado; si no hay corrección de productos, se utilizan los extraídos originalmente.
+- Las decisiones manuales y las correcciones requieren justificación, versión vigente y sesión administrativa; ambas se auditan de forma transaccional.
+- Un ticket en procesamiento no admite intervención manual. Corregir no equivale a aprobar; un ticket aprobado que deje de satisfacer las condiciones de aprobación regresa a revisión.
+- La intervención administrativa impide que el procesamiento automático posterior sobrescriba correcciones o decisiones manuales.
 - Normalizar la fecha de compra al formato `YYYY-MM-DD`, conservando la información original en la respuesta OCR.
 - Los rangos de fechas de compra son inclusivos y son independientes de los periodos de participación.
 - Un mismo archivo de comprobante no puede registrarse nuevamente, incluso cuando el ticket original haya sido rechazado.
@@ -100,7 +110,8 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 
 ## Administración MVP
 
-- Un único tipo de administrador, con autenticación propia.
+- Un único tipo de administrador, con autenticación propia e independiente de los participantes. El backend ya ofrece inicio de sesión, consulta de sesión y cierre de sesión administrativos.
+- La API administrativa permite consultar una bandeja, el detalle y el archivo original autorizado; ofrece operaciones de corrección, aprobación y rechazo. El panel Astro que consumirá estas operaciones aún no está completado.
 - Consulta/búsqueda de participantes; bandeja de tickets que requieren atención; consulta de historial y OCR; aprobación/rechazo/corrección con auditoría; puntos y rankings; exportación CSV/Excel.
 - Panel en el mismo proyecto Astro bajo rutas protegidas (por ejemplo, /admin); autorización real siempre en API.
 - Evitar editor visual de campañas, roles avanzados, logística de premios y estadísticas sofisticadas.

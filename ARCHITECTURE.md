@@ -331,15 +331,15 @@ La decisión automática y su registro de auditoría continúan realizándose de
 
 La incorporación de esta regla no generará reevaluaciones automáticas de comprobantes registrados anteriormente.
 
-#### Integración administrativa prevista para A6
+#### Integración administrativa en A6
 
 La revisión administrativa podrá consultar la información de fraude conservada en la respuesta OCR original y los resultados de la validación automática.
 
-Un administrador podrá revertir un rechazo automático por sospecha de fraude cuando determine que el comprobante es legítimo y cumple las demás reglas aplicables.
+Un administrador puede revertir un rechazo automático por sospecha de fraude en A6.3 cuando determine que el comprobante es legítimo y cumple las demás reglas aplicables.
 
 La reversión requerirá una justificación obligatoria y un nuevo registro de auditoría, sin sobrescribir ni eliminar la decisión automática original.
 
-La presentación de señales, puntuaciones, detalles y advertencias en la interfaz administrativa se definirá durante A6.
+La presentación de señales, puntuaciones, detalles y advertencias en la interfaz administrativa queda pendiente dentro de A6; la API de detalle ya proporciona la evidencia OCR.
 
 **Estado:** implementación y pruebas completadas.
 
@@ -358,6 +358,86 @@ El módulo `tickets` utiliza `ticketMessages.ts` para generar mensajes públicos
 
 No se modificaron los contratos públicos de la API ni se incorporaron nuevas tablas o columnas para esta funcionalidad.
 
+## Backend administrativo — A6.1 a A6.3
+
+### Autenticación y autorización
+
+- Módulo `backend/src/modules/admin/auth/`: cuentas independientes de los participantes, sesiones administrativas y cookie de sesión.
+- Tablas `admins` y `admin_sessions`, incorporadas mediante las migraciones 008 y 009.
+- Los tokens de sesión se almacenan mediante hash; el token original se entrega mediante la cookie.
+- `requireAdminAuth` verifica la sesión y expone `res.locals.adminAuth`, que contiene la identidad autenticada (`admin.id`).
+- `requireTrustedOrigin` valida el origen de las solicitudes de escritura. En el ambiente local, los orígenes permitidos son `http://localhost:4321` y `http://localhost:3000`. El login también dispone de limitación de intentos administrativa independiente.
+- Los endpoints de autenticación evitan caché mediante `Cache-Control: no-store`. Cerrar sesión revoca la sesión; una copia de la cookie antigua no permite volver a utilizarla.
+
+### Rutas de la API administrativa
+
+| Método | Ruta                            | Responsabilidad                                     |
+| ------ | ------------------------------- | --------------------------------------------------- |
+| POST   | `/api/admin/auth/login`         | Iniciar sesión                                      |
+| GET    | `/api/admin/auth/me`            | Consultar la sesión vigente                         |
+| POST   | `/api/admin/auth/logout`        | Cerrar sesión                                       |
+| GET    | `/api/admin/tickets`            | Consultar comprobantes                              |
+| GET    | `/api/admin/tickets/:id`        | Consultar detalle, datos OCR, productos e historial |
+| GET    | `/api/admin/tickets/:id/file`   | Acceder al comprobante original autorizado          |
+| PATCH  | `/api/admin/tickets/:id`        | Corregir campos permitidos                          |
+| POST   | `/api/admin/tickets/:id/review` | Aprobar o rechazar manualmente                      |
+
+Las rutas de comprobantes exigen sesión administrativa. Las dos operaciones de mutación de comprobantes exigen también origen confiable. El revisor no se acepta como parámetro proporcionado por el cliente.
+
+El contrato de corrección contiene `expectedVersion`, `reason` y `changes` (comercio, fecha, importe, moneda, folio y productos mediante sus propiedades autorizadas). El contrato de revisión contiene `expectedVersion`, `reason` y `status` (`approved` o `rejected`). La justificación admite hasta 2000 caracteres y la versión hasta 100. No se aceptan campos adicionales no autorizados.
+
+Las mutaciones exitosas devuelven el identificador, el nuevo estado y la versión actualizada. Las respuestas comprobadas incluyen 400 para entradas inválidas, 401 para ausencia o invalidez de sesión, 403 para origen no permitido, 404 para comprobante inexistente, 409 para versión desactualizada o estado solicitado repetido, y 422 cuando la aprobación no cumple las reglas necesarias. En el último caso se devuelven resultados de validación relevantes al administrador.
+
+### Módulos y responsabilidades
+
+```text
+backend/src/modules/admin/tickets/
+├── adminTickets.routes.ts
+├── adminTickets.controller.ts
+├── adminTickets.repository.ts
+├── adminTickets.types.ts
+├── adminTicketReview.service.ts
+├── adminTicketReview.repository.ts
+├── adminTickets.test.ts
+├── adminTicketReview.test.ts
+└── adminTicketReview.integration.test.ts
+```
+
+- Las rutas y controladores aplican los controles de acceso, procesan las solicitudes y transforman resultados/errores de dominio en respuestas HTTP.
+- El repositorio de consultas obtiene el detalle, los productos vigentes y el historial administrativo, junto con la referencia protegida al original.
+- El servicio de revisión valida entradas y transiciones, reevalúa las reglas activas con los datos vigentes y aplica exclusivamente la excepción justificada de fraude cuando corresponde.
+- El repositorio de revisión centraliza transacciones, bloqueo de filas, actualizaciones limitadas a campos autorizados y auditoría.
+- Se reutilizan el motor de validación de tickets, la extracción de fraude, los mecanismos de duplicidad y la lectura de reglas persistidas. No se duplica la lógica de las reglas en el panel ni se solicita un OCR nuevo para decidir manualmente.
+
+### Persistencia administrativa
+
+La migración `backend/migrations/010_add_ticket_manual_review.sql` fue aplicada en PostgreSQL local:
+
+- `tickets.corrected_products JSONB`: opcional; restricción de arreglo JSON cuando no es nulo. Conserva por separado los productos corregidos.
+- `tickets.manually_reviewed BOOLEAN NOT NULL DEFAULT FALSE`: identifica intervención administrativa.
+- `ticket_reviews.reviewer_id`: clave foránea a `admins(id)` con `ON DELETE RESTRICT`.
+- Restricción que exige `reviewer_id` no nulo para `review_type = 'manual'`.
+
+Se conservan el archivo original, su hash, la respuesta Veryfi original y el participante. El importe sigue sujeto a las restricciones de PostgreSQL. La unicidad de SHA-256 sigue vigente para todos los estados y con independencia de las reglas habilitadas.
+
+### Flujo transaccional de corrección y revisión
+
+1. Validar solicitud y recuperar la identidad administrativa de la sesión.
+2. Iniciar transacción y bloquear el comprobante con `SELECT ... FOR UPDATE`.
+3. Verificar existencia, versión esperada y transición autorizada. Se utiliza `updated_at::text` como versión opaca, conservando la precisión de PostgreSQL; no debe reconstruirse a partir de la fecha ISO de la interfaz.
+4. Aplicar corrección o evaluar aprobación/rechazo con las reglas activas y datos vigentes, según la operación. La reevaluación utiliza el cliente de la transacción.
+5. Actualizar únicamente los campos autorizados, el estado cuando corresponda, la marca de intervención manual y la versión. La nueva versión avanza incluso para operaciones muy próximas mediante `clock_timestamp()` y un incremento mínimo de un microsegundo.
+6. Insertar una revisión manual con el estado previo/nuevo, revisor, justificación y metadatos de auditoría (acción, datos anteriores y posteriores, evaluación cuando corresponde y referencia a una excepción de fraude conservada, cuando aplica).
+7. Confirmar en conjunto; si la actualización o la auditoría fallan, revertir la transacción. Descartar conexiones potencialmente inconsistentes si falla la reversión.
+
+El estado `processing` impide intervenir. Una aprobación exige reglas activas; todas las reglas distintas de fraude deben resultar favorables. La única excepción admisible es la correspondiente al fraude, de manera justificada. No se puede omitir un resultado desfavorable o inconcluso de duplicidad con la regla activa. Las correcciones de tickets aprobados reevalúan la elegibilidad y, cuando corresponde, los devuelven a revisión. La excepción de fraude de una aprobación anterior invalidada no se reutiliza.
+
+Las funciones `saveTicketOcrResult` y `recordAutomaticTicketDecision` del repositorio de tickets protegen las escrituras automáticas frente a comprobantes con intervención manual mediante las condiciones de estado pendiente y `manually_reviewed = FALSE`.
+
+La marca de intervención y el registro de auditoría no dependen de la interfaz visual.
+
+**Estado:** backend implementado y validado para A6.3; interfaz Astro, presentación de fraude y advertencias, comprobación general, compilación y cierre en Git pendientes. Las pruebas realizadas no certifican seguridad para producción.
+
 ## Invariantes
 
 - Validación de identidad y permisos siempre en backend.
@@ -371,7 +451,7 @@ No se modificaron los contratos públicos de la API ni se incorporaron nuevas ta
 
 - Estrategia definitiva de almacenamiento privado de comprobantes y política de retención.
 - Ampliación de las reglas de validación conforme a los requisitos de cada campaña.
-- Estrategia definitiva de sesiones y servicio de correo.
+- Estrategia definitiva de sesiones para producción y servicio de correo; las sesiones administrativas locales ya están implementadas.
 - Límites de carga definitivos por campaña.
 - Semántica de ventanas de participación y periodos de puntuación.
 - Aplicación efectiva de la zona horaria configurada.

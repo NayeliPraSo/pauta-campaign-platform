@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. La siguiente actividad es A6 — Bandeja administrativa y revisión manual. Pendientes de cierre de A5.1: verificación general, compilación y commit.
+**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 cuenta con el backend implementado y validado en el ambiente local. Pendientes de cierre: verificación general, compilación, revisión documental y commit/push. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
 
 Cada nueva etapa o actividad requiere confirmación del usuario. El avance de la implementación no implica autorización para realizar despliegues, modificar entornos de producción o incorporar funcionalidades fuera del alcance acordado.
 
@@ -41,15 +41,15 @@ Los estados representan el avance técnico actual. Una etapa no se considera com
 
 ### Seguimiento de actividades
 
-| Actividad | Descripción                                         | Estado     |
-| --------- | --------------------------------------------------- | ---------- |
-| A1        | Integración de validación automática de tickets     | Completada |
-| A2        | Resultados de validación en la API                  | Completada |
-| A3        | Historial y presentación de tickets                 | Completada |
-| A4        | Configuración e inicialización de reglas de campaña | Completada |
-| A5        | Pruebas integrales del flujo de tickets             | Completada |
-| A5.1      | Validación por sospecha de fraude                   | Completada |
-| A6        | Bandeja administrativa y revisión manual            | Pendiente  |
+| Actividad | Descripción                                         | Estado      |
+| --------- | --------------------------------------------------- | ----------- |
+| A1        | Integración de validación automática de tickets     | Completada  |
+| A2        | Resultados de validación en la API                  | Completada  |
+| A3        | Historial y presentación de tickets                 | Completada  |
+| A4        | Configuración e inicialización de reglas de campaña | Completada  |
+| A5        | Pruebas integrales del flujo de tickets             | Completada  |
+| A5.1      | Validación por sospecha de fraude                   | Completada  |
+| A6        | Bandeja administrativa y revisión manual            | En progreso |
 
 ### A1 — Integración de validación automática de tickets
 
@@ -259,23 +259,109 @@ Esta diferencia es intencional. No ejecutar `campaign:init` mientras las configu
 
 ### A6 — Bandeja administrativa y revisión manual
 
-Actividades previstas:
+**Estado general:** en progreso. Backend de consulta y revisión manual implementado; falta concluir su cierre técnico y la interfaz del panel.
 
-- Consulta de tickets que requieren atención.
-- Acceso autorizado a los comprobantes y sus datos OCR.
-- Consulta de resultados de validación e historial.
-- Corrección de datos cuando corresponda.
-- Aprobación o rechazo manual con registro de auditoría.
-- Consulta de clasificaciones, señales, puntuaciones y detalles de fraude conservados en la respuesta OCR original.
-- Reversión administrativa de rechazos automáticos por sospecha de fraude cuando el comprobante sea legítimo y cumpla las demás reglas aplicables.
-- Registro obligatorio de la justificación de la reversión y conservación de la decisión automática original en el historial de auditoría.
-- Definición de la presentación administrativa de las señales de fraude y advertencias de procesamiento OCR.
-- Verificación de autenticación y autorización administrativa.
-- Pruebas de decisiones manuales y conservación de evidencia.
+| Subactividad    | Descripción                                                                              | Estado                                                     |
+| --------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| A6.1            | Autenticación administrativa                                                             | Backend implementado; sesión y cierre verificados por HTTP |
+| A6.2            | Consulta administrativa de comprobantes                                                  | Backend implementado; detalle verificado por HTTP          |
+| A6.3            | Corrección de datos y revisión manual                                                    | Backend validado; cierre pendiente                         |
+| Restantes de A6 | Interfaz de administración, presentación de fraude y advertencias, verificación integral | Pendientes                                                 |
 
-Las decisiones específicas de implementación deberán confirmarse antes de iniciar esta actividad.
+#### A6.1 — Autenticación administrativa
 
-**Estado:** pendiente de implementación.
+- Cuentas y sesiones administrativas separadas de participantes, con migraciones 008 y 009.
+- Rutas de login, consulta de sesión y logout.
+- Validación de sesión, autorización, origen confiable y limitación de intentos de login.
+- Verificación HTTP de inicio de sesión, sesión vigente, ausencia de sesión y revocación después del logout.
+
+#### A6.2 — Consulta administrativa de comprobantes
+
+- Rutas de consulta de lista, detalle y acceso autorizado al archivo original.
+- Detalle con información del participante, datos vigentes, evidencia OCR original, productos e historial de revisiones.
+- Separación entre el repositorio de consultas y el repositorio de escritura administrativa.
+- Pruebas automatizadas del módulo de consulta incluidas en la regresión de A6.3. La prueba HTTP documentada en esta actividad confirmó el detalle autenticado; no constituye por sí sola una prueba funcional completa de la lista o descarga de archivos.
+
+#### A6.3 — Corrección de datos y revisión manual
+
+##### Implementación realizada
+
+- Migración `010_add_ticket_manual_review.sql`: productos corregidos, marca de intervención manual, relación del revisor con administradores y restricciones de auditoría.
+- Servicio y repositorio de revisión administrativa, contratos, controladores y rutas para corregir (PATCH) y decidir (POST review).
+- Validación estricta de cambios, decisión, justificación y versión; protección de evidencia y campos no autorizados.
+- Transacciones PostgreSQL con bloqueo de fila, control de versión, actualización y auditoría atómicas.
+- Aprobación manual condicionada a reglas activas: ninguna excepción para duplicidad u otras reglas de campaña; únicamente excepción justificada de fraude.
+- Reevaluación de comprobantes aprobados al corregir; conservación controlada de excepciones de fraude vigentes.
+- Protección frente a sobrescritura automática de campos o estado después de intervención manual.
+
+##### Verificaciones automatizadas
+
+| Verificación                                          | Resultado                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------ |
+| TypeScript backend (`pnpm --dir backend check`)       | Sin errores                                                  |
+| Regresión: validación y módulos administrativos       | 209 pruebas exitosas, incluidas las 35 unitarias de revisión |
+| Integración de revisión administrativa con PostgreSQL | 71 pruebas exitosas, sin fallos ni omisiones                 |
+| Total de los dos grupos de pruebas                    | 280 pruebas exitosas                                         |
+
+La ejecución de integración sin las variables de activación omite la suite; esa ejecución no se contabiliza como una prueba exitosa. La ejecución habilitada confirmó las 71 pruebas.
+
+Desde la raíz del proyecto, ejecutar las pruebas de regresión entrando primero a `backend`, para que fish expanda correctamente el comodín:
+
+```fish
+cd backend
+pnpm exec tsx --test src/modules/admin/tickets/adminTicketReview.test.ts src/modules/admin/tickets/adminTickets.test.ts src/modules/tickets/validation/*.test.ts
+cd ..
+```
+
+La integración utiliza la única base local de pruebas, no producción. Detener el backend durante la suite y confirmar que el nombre de base corresponde al entorno local. Desde la raíz:
+
+```fish
+env RUN_ADMIN_TICKET_INTEGRATION_TESTS=true ADMIN_TICKET_TEST_DB_NAME=pauta_campaign_platform pnpm --dir backend exec tsx --test src/modules/admin/tickets/adminTicketReview.integration.test.ts
+```
+
+Escenarios cubiertos: correcciones totales y parciales, valores nulos y productos vacíos; transiciones válidas e inválidas; aprobación condicionada al importe, moneda y reglas activas; duplicidad SHA-256 y Veryfi, exclusión del propio ticket, fraude y excepciones vigentes; versiones obsoletas, operaciones concurrentes, reversión si falla la auditoría, tickets inexistentes y protección de escrituras automáticas.
+
+##### Pruebas funcionales HTTP
+
+Se verificaron 24 solicitudes con curl en la API local, utilizando un comprobante sintético de prueba y sin solicitar procesamiento nuevo a Veryfi.
+
+| Escenario                                                                | Resultado comprobado |
+| ------------------------------------------------------------------------ | -------------------- |
+| Consulta de sesión sin autenticación                                     | 401                  |
+| Login, sesión autenticada y detalle                                      | 200                  |
+| Mutaciones sin sesión (corrección y revisión)                            | 401                  |
+| Origen externo o ausente en mutaciones autenticadas                      | 403                  |
+| Campos protegidos o justificación ausente                                | 400                  |
+| Comprobante inexistente (consulta, corrección y revisión)                | 404                  |
+| Aprobación con importe inferior al mínimo                                | 422                  |
+| Corrección de importe de 100 a 200 MXN y consulta posterior              | 200                  |
+| Aprobación con versión obsoleta                                          | 409                  |
+| Aprobación con la versión vigente y consulta posterior                   | 200                  |
+| Repetición de aprobación                                                 | 409                  |
+| Rechazo de comprobante aprobado y consulta posterior                     | 200                  |
+| Logout                                                                   | 200                  |
+| Consulta de sesión tras logout, con cookie eliminada y con copia antigua | 401                  |
+
+##### Verificación de persistencia y limpieza — 22 de diciembre de 2026
+
+- La migración 010 se aplicó correctamente; las migraciones 001 a 009 ya estaban registradas.
+- La prueba HTTP utilizó el comprobante temporal 97; terminó rechazado con importe de 200 MXN y `manually_reviewed = TRUE`.
+- Tres revisiones manuales (63, 64 y 65) registraron respectivamente corrección, aprobación y rechazo, con el administrador autenticado, motivos y estados correspondientes.
+- Se cerró la sesión y se eliminaron los archivos temporales de cookies.
+- Se eliminaron exclusivamente el comprobante temporal y sus tres revisiones dentro de una transacción. Las consultas de verificación devolvieron cero registros temporales para ese comprobante y su historial.
+- Se preservaron los 11 comprobantes existentes y se verificó que la configuración de reglas del ambiente de prueba permaneciera disponible.
+- Las comprobaciones de limpieza de las pruebas de integración devolvieron cero participantes, administradores y comprobantes temporales.
+- No se solicitó un respaldo adicional de la única base de datos local de pruebas, conforme a la indicación del usuario.
+
+##### Pendientes de cierre
+
+- Verificar los cambios de documentación en el repositorio local.
+- Ejecutar comprobaciones estáticas y compilación general de backend y frontend, y revisar las pruebas de regresión adicionales que correspondan a los archivos modificados.
+- Revisar `git status`, `git diff` y `git diff --check`; registrar únicamente los archivos correspondientes, realizar commit y push, y comprobar la sincronización con el remoto.
+- No se ha confirmado todavía el resultado del build general ni el commit/push de A6.3.
+- Continuar con la interfaz administrativa de Astro, la presentación de información de fraude y advertencias y las verificaciones restantes de A6 una vez cerrado el bloque actual y confirmado el siguiente objetivo.
+
+**Estado de A6.3:** implementación y validación del backend completadas; pendiente cierre de entrega y sincronización en Git. Las pruebas locales no constituyen certificación de producción.
 
 ## Etapa 3 — Trivia
 
@@ -315,4 +401,5 @@ Las decisiones específicas de implementación deberán confirmarse antes de ini
 4. Esperar aprobación si implica nuevas decisiones, dependencias o cambios arquitectónicos.
 5. Implementar solo lo solicitado.
 6. Ejecutar verificaciones disponibles y reportar resultados reales.
-7. Actualizar documentación de decisiones si el usuario confirma cambios.
+7. Actualizar documentación de decisiones y seguimiento cuando corresponda.
+8. Al terminar y verificar una modificación de varios archivos, revisar los cambios, ejecutar commit y push y comprobar la sincronización remota. No declarar estos pasos realizados sin verificar su salida.
