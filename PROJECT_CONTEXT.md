@@ -22,7 +22,11 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - A6.4 — Interfaz del panel administrativo está en progreso.
 - A6.4.1 — Autenticación administrativa en Astro: implementación, compilación y pruebas funcionales completadas.
 - El frontend dispone de las rutas `/admin/login` y `/admin`, con verificación de sesión administrativa independiente de los participantes.
-- La siguiente tarea prevista es A6.4.2 — Layout administrativo y navegación, una vez registrada y sincronizada la entrega de A6.4.1.
+- A6.4.1 se encuentra sincronizada en Git mediante el commit `527dd98`.
+- A6.4.2 — Layout administrativo y navegación: implementación, compilación y pruebas funcionales completadas.
+- El frontend administrativo dispone de un layout reutilizable, encabezado, navegación lateral adaptable e identificación del administrador autenticado.
+- La verificación de sesión y el cierre de sesión se centralizan en el layout administrativo.
+- La siguiente tarea prevista es A6.4.3 — Bandeja de comprobantes, filtros y paginación, después del cierre de entrega de A6.4.2.
 - La base de datos local de pruebas es única; no se requiere crear un respaldo para estas pruebas acordadas. Las pruebas de integración utilizan datos temporales y restauran la configuración de reglas. No se autoriza extender esta práctica a producción.
 
 ## Prioridades

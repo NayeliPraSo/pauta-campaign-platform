@@ -1,0 +1,98 @@
+---
+/**
+ * Navegación del panel administrativo.
+ *
+ * Centraliza las rutas administrativas disponibles.
+ * Solo deben incorporarse enlaces a páginas que
+ * ya estén implementadas.
+ */
+
+interface Props {
+  currentPath?: string;
+}
+
+interface AdminNavigationItem {
+  id: string;
+  label: string;
+  href: string;
+}
+
+const { currentPath = Astro.url.pathname } = Astro.props;
+
+// Incorporar nuevas secciones conforme avance A6.4.
+const navigationItems: readonly AdminNavigationItem[] = [
+  {
+    id: "dashboard",
+    label: "Inicio",
+    href: "/admin",
+  },
+];
+
+// Evitar diferencias por diagonales finales en la URL.
+const normalizedPath = currentPath.replace(/\/+$/, "") || "/";
+---
+
+<nav class="admin-navigation" aria-label="Navegación administrativa">
+  {navigationItems.map((item) => {
+    const isActive = normalizedPath === item.href;
+
+    return (
+      <a
+        href={item.href}
+        class:list={["nav-link", { "is-active": isActive }]}
+        aria-current={isActive ? "page" : undefined}
+      >
+        {item.label}
+      </a>
+    );
+  })}
+</nav>
+
+<style>
+  .admin-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .nav-link:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+  }
+
+  .nav-link.is-active {
+    background: #fff7ed;
+    color: #c94c08;
+  }
+
+  .nav-link:focus-visible {
+    outline: 2px solid #ea5b0c;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 768px) {
+    .admin-navigation {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      justify-content: center;
+    }
+  }
+</style>

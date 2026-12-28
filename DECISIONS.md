@@ -135,7 +135,22 @@
 - Un fallo de conexión no se interpreta como ausencia de sesión.
 - El cierre de sesión administrativa no modifica la sesión del participante.
 - Se conserva la identidad visual existente de la plataforma.
-- La página administrativa inicial será sustituida progresivamente por el layout y la navegación definitiva.
+- La página administrativa inicial utiliza el layout y la navegación reutilizables implementados durante A6.4.2.
+
+**Estado:** A6.4.1 completada y sincronizada en Git mediante el commit `527dd98`.
+
+### Layout administrativo — A6.4.2
+
+- Utilizar un layout administrativo independiente del layout de participantes.
+- Reutilizar `BaseLayout`, los estilos globales y los servicios de autenticación existentes.
+- Centralizar la verificación de sesión y el cierre de sesión en `AdminLayout`.
+- Separar el encabezado y la navegación en componentes reutilizables.
+- Utilizar navegación lateral en escritorio y horizontal en dispositivos móviles.
+- Mantener oculto el contenido administrativo hasta verificar la sesión.
+- Incorporar únicamente enlaces a rutas administrativas implementadas.
+- Mantener la identidad visual actual de Pauta Campaign Platform.
+- Conservar la autorización efectiva de las operaciones en el backend.
+- No modificar el funcionamiento del panel de participantes.
 
 **Estado:** implementación y pruebas funcionales completadas.
 

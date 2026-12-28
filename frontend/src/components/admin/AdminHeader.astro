@@ -1,0 +1,190 @@
+---
+/**
+ * Encabezado reutilizable del panel administrativo.
+ *
+ * Presenta la identidad visual de la plataforma,
+ * el administrador autenticado y el control de cierre
+ * de sesión.
+ *
+ * La información del administrador y el comportamiento
+ * del botón son gestionados por AdminLayout.
+ */
+---
+
+<header class="admin-header">
+  <div class="header-container">
+    <a href="/admin" class="brand" aria-label="Ir al inicio administrativo">
+      <span class="brand-mark">P</span>
+
+      <span class="brand-name">
+        PAUTA
+        <small>CAMPAIGN PLATFORM</small>
+      </span>
+    </a>
+
+    <div class="admin-account">
+      <div class="account-information">
+        <strong data-admin-name></strong>
+
+        <span>Administración</span>
+      </div>
+
+      <button id="admin-logout-button" type="button" class="logout-button">
+        Cerrar sesión
+      </button>
+    </div>
+  </div>
+
+  <p
+    id="admin-session-message"
+    class="session-message"
+    role="status"
+    aria-live="polite"
+  ></p>
+</header>
+
+<style>
+  .admin-header {
+    width: 100%;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+  }
+
+  .header-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    min-height: 76px;
+    padding: 12px 32px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: #1e293b;
+    text-decoration: none;
+  }
+
+  .brand-mark {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 12px;
+    background: #ea5b0c;
+    color: #fff;
+    font-size: 24px;
+    font-weight: 800;
+  }
+
+  .brand-name {
+    display: flex;
+    flex-direction: column;
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: 0.04em;
+  }
+
+  .brand-name small {
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+  }
+
+  .admin-account {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  .account-information {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    text-align: right;
+  }
+
+  .account-information strong {
+    color: #1e293b;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-information span {
+    color: #64748b;
+    font-size: 12px;
+  }
+
+  .logout-button {
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .logout-button:hover {
+    border-color: #ea5b0c;
+    background: #fff7ed;
+    color: #c94c08;
+  }
+
+  .logout-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+
+  .logout-button:focus-visible,
+  .brand:focus-visible {
+    outline: 2px solid #ea5b0c;
+    outline-offset: 3px;
+  }
+
+  .session-message {
+    margin: 0;
+    padding: 8px 32px 16px;
+    color: #b91c1c;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .session-message:empty {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .header-container {
+      padding: 16px;
+    }
+
+    .admin-account {
+      justify-content: space-between;
+      width: 100%;
+      gap: 12px;
+    }
+
+    .account-information {
+      flex: 1;
+      text-align: left;
+    }
+
+    .session-message {
+      padding: 8px 16px 16px;
+    }
+  }
+</style>

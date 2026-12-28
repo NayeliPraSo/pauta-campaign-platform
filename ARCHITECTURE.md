@@ -465,9 +465,39 @@ La interfaz administrativa se implementa dentro del proyecto Astro existente, co
 
 La verificación de sesión desde el navegador controla la presentación de la interfaz. La autenticación y autorización efectivas permanecen exclusivamente en el backend.
 
-El layout administrativo definitivo, la navegación, la bandeja de comprobantes y los formularios de revisión corresponden a tareas posteriores de A6.4.
+El layout administrativo y la navegación se implementaron durante A6.4.2. La bandeja de comprobantes y los formularios de revisión corresponden a las siguientes tareas.
 
-**Estado:** implementación y validación funcional de A6.4.1 completadas.
+**Estado:** A6.4.1 completada y sincronizada en Git mediante el commit `527dd98`.
+
+## Layout administrativo — A6.4.2
+
+### Archivos y responsabilidades
+
+- `frontend/src/layouts/AdminLayout.astro`: estructura reutilizable, verificación de sesión, presentación de identidad, cierre de sesión y manejo de errores.
+- `frontend/src/components/admin/AdminHeader.astro`: encabezado, identidad visual, información administrativa y control de cierre de sesión.
+- `frontend/src/components/admin/AdminNavigation.astro`: navegación administrativa y selección de la ruta activa.
+- `frontend/src/pages/admin/index.astro`: contenido de la página inicial mediante el layout reutilizable.
+
+### Comportamiento
+
+- Reutilización de `BaseLayout` y los servicios de autenticación existentes.
+- Encabezado superior y navegación lateral en escritorio.
+- Navegación horizontal en dispositivos móviles.
+- Presentación del contenido únicamente después de verificar la sesión administrativa.
+- Redirección al inicio de sesión ante HTTP 401.
+- Manejo de indisponibilidad del backend y recuperación mediante Reintentar.
+- Prevención de verificaciones simultáneas.
+- Limpieza de la identidad visual al abandonar la página.
+- Revalidación de sesión al restaurar páginas desde la caché de navegación.
+- Presentación segura de datos mediante `textContent`.
+- Eliminación del contenido duplicado de la página administrativa inicial.
+- Enlace de salto al contenido principal para facilitar la navegación mediante teclado.
+
+Los componentes visuales no sustituyen los controles de autorización del backend.
+
+Las nuevas páginas administrativas deberán reutilizar `AdminLayout`. La navegación incorporará únicamente rutas que estén implementadas.
+
+**Estado:** implementación, compilación y validación funcional completadas.
 
 ## Invariantes
 

@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 cuenta con la autenticación administrativa del frontend implementada y validada. La siguiente tarea prevista es A6.4.2 — Layout administrativo y navegación. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
+**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 se encuentra completada y sincronizada en Git. A6.4.2 cuenta con el layout administrativo implementado y validado. La siguiente tarea prevista es A6.4.3 — Bandeja de comprobantes, filtros y paginación. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
 
 Cada nueva etapa o actividad requiere confirmación del usuario. El avance de la implementación no implica autorización para realizar despliegues, modificar entornos de producción o incorporar funcionalidades fuera del alcance acordado.
 
@@ -266,8 +266,8 @@ Esta diferencia es intencional. No ejecutar `campaign:init` mientras las configu
 | A6.1            | Autenticación administrativa                                                             | Backend implementado; sesión y cierre verificados por HTTP |
 | A6.2            | Consulta administrativa de comprobantes                                                  | Backend implementado; detalle verificado por HTTP          |
 | A6.3            | Corrección de datos y revisión manual                                                    | Completada                         |
-| A6.4.1 | Autenticación administrativa en Astro | Implementación y pruebas completadas |
-| A6.4.2 | Layout administrativo y navegación | Pendiente |
+| A6.4.1 | Autenticación administrativa en Astro | Completada |
+| A6.4.2 | Layout administrativo y navegación | Implementación y pruebas completadas |
 | A6.4.3 | Bandeja de comprobantes, filtros y paginación | Pendiente |
 | A6.4.4 | Detalle y visualización del comprobante original | Pendiente |
 | A6.4.5 | Presentación de datos OCR y alertas de Veryfi | Pendiente |
@@ -435,7 +435,63 @@ Las comprobaciones funcionales se realizaron en el navegador y en el ambiente lo
 - La verificación visual de sesión no sustituye la autorización del backend.
 - La bandeja de comprobantes, navegación, presentación de fraude y revisión manual desde la interfaz permanecen pendientes.
 
-**Estado:** implementación, compilación y validación funcional completadas. El cierre de entrega se realiza mediante commit y push antes de comenzar A6.4.2.
+**Estado:** A6.4.1 completada, compilada y sincronizada en Git mediante el commit `527dd98`.
+
+#### A6.4.2 — Layout administrativo y navegación
+
+##### Implementación realizada
+
+- Creación del layout administrativo reutilizable.
+- Creación de los componentes de encabezado y navegación.
+- Centralización de la verificación y cierre de sesión.
+- Presentación de la identidad del administrador autenticado.
+- Navegación lateral adaptable a dispositivos móviles.
+- Identificación de la ruta activa.
+- Manejo de errores de conexión y recuperación.
+- Eliminación del contenido duplicado de la página inicial.
+- Conservación del funcionamiento del panel de participantes.
+
+##### Archivos incorporados
+
+- `frontend/src/layouts/AdminLayout.astro`
+- `frontend/src/components/admin/AdminHeader.astro`
+- `frontend/src/components/admin/AdminNavigation.astro`
+
+##### Archivo modificado
+
+- `frontend/src/pages/admin/index.astro`
+
+##### Verificaciones estáticas
+
+- `pnpm --dir frontend check`: 27 archivos analizados, cero errores, advertencias y sugerencias.
+- `pnpm --dir frontend build`: siete páginas estáticas generadas correctamente.
+- `git diff --check`: sin errores.
+
+##### Pruebas funcionales
+
+| Prueba | Resultado |
+| --- | --- |
+| Visualización del encabezado, navegación y contenido | Superada |
+| Identificación del administrador | Superada |
+| Selección de la opción Inicio | Superada |
+| Conservación de sesión al recargar | Superada |
+| Adaptación a dispositivos móviles | Superada |
+| Cierre de sesión administrativa | Superada |
+| Protección visual del panel sin sesión | Superada |
+| Manejo de indisponibilidad del backend | Superada |
+| Recuperación de la conexión mediante Reintentar | Superada |
+| Conservación del funcionamiento del panel de participantes | Superada |
+
+Total de comprobaciones funcionales: 10 de 10 superadas.
+
+##### Alcance
+
+- No se modificó el backend.
+- No se incorporaron dependencias adicionales.
+- No se crearon nuevas rutas.
+- La bandeja de comprobantes se implementará durante A6.4.3.
+
+**Estado:** implementación, compilación y validación funcional completadas. El cierre de entrega se realiza mediante commit y push antes de comenzar A6.4.3.
 
 ## Etapa 3 — Trivia
 

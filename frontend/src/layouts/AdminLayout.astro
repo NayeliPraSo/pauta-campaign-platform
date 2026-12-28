@@ -1,0 +1,362 @@
+---
+/**
+ * Layout reutilizable del panel administrativo.
+ *
+ * Centraliza:
+ * - Encabezado y navegación.
+ * - Área principal de contenido.
+ * - Verificación de sesión administrativa.
+ * - Presentación de la identidad autenticada.
+ * - Cierre de sesión.
+ * - Manejo de errores de conexión.
+ *
+ * La autorización efectiva de datos y operaciones
+ * permanece exclusivamente en el backend.
+ */
+
+import BaseLayout from "./BaseLayout.astro";
+import AdminHeader from "../components/admin/AdminHeader.astro";
+import AdminNavigation from "../components/admin/AdminNavigation.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = "Área administrativa de Pauta Campaign Platform.",
+} = Astro.props;
+---
+
+<BaseLayout title={title} description={description}>
+  <div id="admin-loading" class="session-state">
+    <p id="admin-loading-message" role="status" aria-live="polite">
+      Verificando sesión administrativa...
+    </p>
+
+    <button id="admin-retry-button" type="button" class="retry-button" hidden>
+      Reintentar
+    </button>
+
+    <noscript>
+      <p>Debes habilitar JavaScript para acceder al panel administrativo.</p>
+    </noscript>
+  </div>
+
+  <div id="admin-layout" class="admin-layout" hidden>
+    <a href="#admin-main" class="skip-link">
+      Ir al contenido principal
+    </a>
+
+    <AdminHeader />
+
+    <div class="admin-body">
+      <aside class="admin-sidebar">
+        <AdminNavigation currentPath={Astro.url.pathname} />
+      </aside>
+
+      <main id="admin-main" class="admin-main" tabindex="-1">
+        <div class="content-container">
+          <slot />
+        </div>
+      </main>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { ApiError } from "../lib/api";
+
+  import { obtenerSesionAdmin, cerrarSesionAdmin } from "../lib/adminAuth";
+
+  const layout = document.querySelector<HTMLElement>("#admin-layout");
+
+  const loading = document.querySelector<HTMLElement>("#admin-loading");
+
+  const loadingMessage = document.querySelector<HTMLElement>(
+    "#admin-loading-message",
+  );
+
+  const retryButton = document.querySelector<HTMLButtonElement>(
+    "#admin-retry-button",
+  );
+
+  const logoutButton = document.querySelector<HTMLButtonElement>(
+    "#admin-logout-button",
+  );
+
+  const sessionMessage = document.querySelector<HTMLElement>(
+    "#admin-session-message",
+  );
+
+  // Impedir verificaciones simultáneas de la sesión.
+  let verificandoSesion = false;
+
+  // Evitar actualizar información al abandonar la página.
+  let paginaActiva = true;
+
+  /**
+   * Ocultar el panel completo y limpiar la identidad
+   * administrativa presentada en la interfaz.
+   */
+  function ocultarPanel(): void {
+    if (layout) {
+      layout.hidden = true;
+    }
+
+    document
+      .querySelectorAll<HTMLElement>("[data-admin-name], [data-admin-email]")
+      .forEach((element) => {
+        element.textContent = "";
+      });
+  }
+
+  /**
+   * Verificar la sesión administrativa antes de mostrar
+   * el encabezado, la navegación y el contenido.
+   */
+  async function inicializarLayoutAdmin(): Promise<void> {
+    if (
+      !layout ||
+      !loading ||
+      !loadingMessage ||
+      !retryButton ||
+      verificandoSesion
+    ) {
+      return;
+    }
+
+    verificandoSesion = true;
+
+    ocultarPanel();
+
+    loading.hidden = false;
+    retryButton.hidden = true;
+
+    loadingMessage.textContent = "Verificando sesión administrativa...";
+
+    try {
+      const response = await obtenerSesionAdmin();
+
+      if (!paginaActiva) {
+        return;
+      }
+
+      const { admin } = response.data;
+
+      // Los componentes pueden declarar estos atributos
+      // para presentar la identidad autenticada.
+      // Usar textContent evita interpretar datos como HTML.
+      document
+        .querySelectorAll<HTMLElement>("[data-admin-name]")
+        .forEach((element) => {
+          element.textContent = admin.full_name;
+        });
+
+      document
+        .querySelectorAll<HTMLElement>("[data-admin-email]")
+        .forEach((element) => {
+          element.textContent = admin.email;
+        });
+
+      loading.hidden = true;
+      layout.hidden = false;
+    } catch (error) {
+      if (!paginaActiva) {
+        return;
+      }
+
+      ocultarPanel();
+
+      if (error instanceof ApiError && error.status === 401) {
+        window.location.replace("/admin/login");
+        return;
+      }
+
+      // Un error de conexión no implica que la sesión
+      // haya expirado o dejado de ser válida.
+      loadingMessage.textContent =
+        "No fue posible verificar la sesión administrativa.";
+
+      retryButton.hidden = false;
+    } finally {
+      verificandoSesion = false;
+    }
+  }
+
+  retryButton?.addEventListener("click", () => {
+    void inicializarLayoutAdmin();
+  });
+
+  /**
+   * Revocar la sesión administrativa mediante el backend.
+   *
+   * Las sesiones de participantes permanecen independientes.
+   */
+  logoutButton?.addEventListener("click", async () => {
+    if (!sessionMessage || logoutButton.disabled) {
+      return;
+    }
+
+    sessionMessage.textContent = "";
+
+    logoutButton.disabled = true;
+    logoutButton.textContent = "Cerrando sesión...";
+
+    try {
+      await cerrarSesionAdmin();
+
+      ocultarPanel();
+
+      window.location.replace("/admin/login");
+    } catch (error) {
+      if (!paginaActiva) {
+        return;
+      }
+
+      if (error instanceof ApiError && error.status === 401) {
+        ocultarPanel();
+
+        window.location.replace("/admin/login");
+        return;
+      }
+
+      sessionMessage.textContent =
+        error instanceof ApiError
+          ? error.message
+          : "No fue posible cerrar la sesión. Inténtalo nuevamente.";
+
+      logoutButton.disabled = false;
+      logoutButton.textContent = "Cerrar sesión";
+    }
+  });
+
+  /**
+   * Ocultar el contenido al abandonar la página,
+   * evitando restaurar información administrativa obsoleta.
+   */
+  window.addEventListener("pagehide", () => {
+    paginaActiva = false;
+
+    ocultarPanel();
+  });
+
+  /**
+   * Volver a verificar la sesión cuando el navegador
+   * restaura la página desde su caché de navegación.
+   */
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
+
+  void inicializarLayoutAdmin();
+</script>
+
+<style>
+  .admin-layout {
+    min-height: 100vh;
+    background: #f8fafc;
+  }
+
+  .admin-layout[hidden],
+  .session-state[hidden],
+  .retry-button[hidden] {
+    display: none !important;
+  }
+
+  .admin-body {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    min-height: calc(100vh - 76px);
+  }
+
+  .admin-sidebar {
+    min-width: 0;
+    padding: 24px 16px;
+    border-right: 1px solid #e2e8f0;
+    background: #fff;
+  }
+
+  .admin-main {
+    min-width: 0;
+    padding: clamp(20px, 4vw, 40px);
+  }
+
+  .content-container {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+
+  .session-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+    color: #64748b;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .session-state p {
+    line-height: 1.6;
+  }
+
+  .retry-button {
+    min-height: 44px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 8px;
+    background: #c94c08;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .retry-button:hover {
+    background: #a83e06;
+  }
+
+  .retry-button:focus-visible {
+    outline: 2px solid #1e293b;
+    outline-offset: 3px;
+  }
+
+  .skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 10;
+    padding: 12px 16px;
+    transform: translateY(-200%);
+    border-radius: 8px;
+    background: #1e293b;
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+
+  @media (max-width: 768px) {
+    .admin-body {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: auto;
+    }
+
+    .admin-sidebar {
+      padding: 12px 16px;
+      border-right: 0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .admin-main {
+      padding: 24px 16px;
+    }
+  }
+</style>
