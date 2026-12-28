@@ -1,0 +1,378 @@
+---
+/**
+ * Página de acceso administrativo.
+ *
+ * Verifica si existe una sesión administrativa antes
+ * de mostrar el formulario de inicio de sesión.
+ */
+
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Acceso administrativo"
+  description="Acceso autorizado al panel administrativo de campañas."
+>
+  <main class="auth-page">
+    <div
+      id="auth-loading"
+      class="auth-loading"
+      role="status"
+      aria-live="polite"
+    >
+      <p id="auth-loading-message">Verificando sesión administrativa...</p>
+
+      <button id="retry-session" type="button" class="retry-button" hidden>
+        Reintentar
+      </button>
+    </div>
+
+    <noscript>
+      <p>Debes habilitar JavaScript para acceder al panel administrativo.</p>
+    </noscript>
+
+    <section
+      id="auth-content"
+      class="auth-card"
+      aria-labelledby="login-title"
+      hidden
+    >
+      <div class="auth-header">
+        <span class="eyebrow">PAUTA CAMPAIGN PLATFORM</span>
+
+        <h1 id="login-title">Acceso administrativo</h1>
+
+        <p>Ingresa tus credenciales para acceder al panel de administración.</p>
+      </div>
+
+      <form id="admin-login-form" method="post">
+        <div class="form-field">
+          <label for="email">Correo electrónico</label>
+
+          <input
+            type="email"
+            id="email"
+            name="email"
+            autocomplete="username"
+            maxlength="255"
+            required
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="password">Contraseña</label>
+
+          <input
+            type="password"
+            id="password"
+            name="password"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <p
+          id="form-message"
+          class="form-message"
+          role="status"
+          aria-live="polite"
+        ></p>
+
+        <button type="submit" class="submit-button">
+          Iniciar sesión
+        </button>
+      </form>
+
+      <p class="auth-footer">Acceso exclusivo para personal autorizado.</p>
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  import { ApiError } from "../../lib/api";
+
+  import { iniciarSesionAdmin, obtenerSesionAdmin } from "../../lib/adminAuth";
+
+  import type { CredencialesAdminLogin } from "../../lib/adminAuth.types";
+
+  const form = document.querySelector<HTMLFormElement>("#admin-login-form");
+
+  const message = document.querySelector<HTMLElement>("#form-message");
+
+  const submitButton = form?.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  );
+
+  const authLoading = document.querySelector<HTMLElement>("#auth-loading");
+
+  const authLoadingMessage = document.querySelector<HTMLElement>(
+    "#auth-loading-message",
+  );
+
+  const authContent = document.querySelector<HTMLElement>("#auth-content");
+
+  const retryButton =
+    document.querySelector<HTMLButtonElement>("#retry-session");
+
+  /**
+   * Verificar la sesión antes de mostrar el formulario.
+   *
+   * Únicamente una respuesta HTTP 401 permite concluir
+   * que el administrador no dispone de una sesión válida.
+   *
+   * Los errores de conexión no se interpretan como
+   * ausencia de autenticación.
+   */
+  async function inicializarLoginAdmin(): Promise<void> {
+    if (!authLoading || !authLoadingMessage || !authContent || !retryButton) {
+      return;
+    }
+
+    authLoading.hidden = false;
+    authContent.hidden = true;
+    retryButton.hidden = true;
+
+    authLoadingMessage.textContent = "Verificando sesión administrativa...";
+
+    try {
+      await obtenerSesionAdmin();
+
+      // Una sesión vigente no necesita iniciar sesión nuevamente.
+      window.location.replace("/admin");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        authLoading.hidden = true;
+        authContent.hidden = false;
+
+        return;
+      }
+
+      // Mantener oculto el formulario si no fue posible
+      // determinar el estado de la sesión.
+      authLoadingMessage.textContent =
+        "No fue posible verificar la sesión administrativa.";
+
+      retryButton.hidden = false;
+    }
+  }
+
+  retryButton?.addEventListener("click", () => {
+    void inicializarLoginAdmin();
+  });
+
+  /**
+   * Procesar las credenciales del administrador.
+   *
+   * No se almacenan contraseñas ni tokens en el
+   * almacenamiento local del navegador.
+   */
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (
+      !form.reportValidity() ||
+      !message ||
+      !submitButton ||
+      submitButton.disabled
+    ) {
+      return;
+    }
+
+    const email = form.elements.namedItem("email");
+
+    const password = form.elements.namedItem("password");
+
+    if (
+      !(email instanceof HTMLInputElement) ||
+      !(password instanceof HTMLInputElement)
+    ) {
+      return;
+    }
+
+    const credentials: CredencialesAdminLogin = {
+      email: email.value.trim().toLowerCase(),
+      password: password.value,
+    };
+
+    message.textContent = "";
+    message.removeAttribute("data-status");
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Iniciando sesión...";
+
+    try {
+      const response = await iniciarSesionAdmin(credentials);
+
+      message.dataset.status = "success";
+
+      message.textContent = response.message ?? "Inicio de sesión exitoso.";
+
+      password.value = "";
+
+      // El acceso únicamente procede cuando el backend
+      // confirma el inicio de sesión.
+      window.location.replace("/admin");
+    } catch (error) {
+      message.dataset.status = "error";
+
+      if (error instanceof ApiError) {
+        message.textContent = error.message;
+      } else {
+        message.textContent =
+          "No fue posible conectar con el servidor. Inténtalo nuevamente.";
+      }
+
+      submitButton.disabled = false;
+      submitButton.textContent = "Iniciar sesión";
+    }
+  });
+
+  /**
+   * Verificar nuevamente la sesión si el navegador
+   * restaura la página desde su caché de navegación.
+   */
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
+
+  void inicializarLoginAdmin();
+</script>
+
+<style>
+  .auth-page {
+    display: grid;
+    min-height: 100vh;
+    padding: 32px 20px;
+    place-items: center;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 480px;
+    padding: clamp(24px, 5vw, 40px);
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 12px 40px rgb(15 23 42 / 5%);
+  }
+
+  .auth-header {
+    margin-bottom: 32px;
+  }
+
+  .eyebrow {
+    color: #ea5b0c;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+
+  h1 {
+    margin: 16px 0 12px;
+    font-size: clamp(1.8rem, 5vw, 2.4rem);
+    line-height: 1.15;
+  }
+
+  .auth-header p,
+  .auth-footer {
+    color: #64748b;
+    line-height: 1.6;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .auth-loading {
+    color: #64748b;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .form-field label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .form-field input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #1f2937;
+  }
+
+  .form-field input:focus-visible {
+    outline: 2px solid #ea5b0c;
+    outline-offset: 2px;
+  }
+
+  .form-message {
+    min-height: 20px;
+    margin: 20px 0;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .form-message[data-status="success"] {
+    color: #15803d;
+  }
+
+  .form-message[data-status="error"] {
+    color: #b91c1c;
+  }
+
+  .submit-button,
+  .retry-button {
+    min-height: 46px;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #ea5b0c;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .submit-button {
+    width: 100%;
+  }
+
+  .retry-button {
+    margin-top: 16px;
+  }
+
+  .submit-button:hover,
+  .retry-button:hover {
+    background: #c94c08;
+  }
+
+  .submit-button:focus-visible,
+  .retry-button:focus-visible {
+    outline: 2px solid #1f2937;
+    outline-offset: 3px;
+  }
+
+  .submit-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+
+  .auth-footer {
+    margin: 24px 0 0;
+    font-size: 14px;
+    text-align: center;
+  }
+</style>

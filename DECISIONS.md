@@ -120,7 +120,24 @@
 - La marca de intervención manual protege los datos y el estado frente a posteriores escrituras del procesamiento automático; la evidencia existente se conserva.
 - Los escenarios funcionales de A6.3 se verificaron en el ambiente local de pruebas, con datos sintéticos, sin solicitudes adicionales a Veryfi. No se efectuaron cambios en producción.
 
-**Estado:** A6.3 implementada y validada en el backend; pendientes de cierre general, compilación y registro/sincronización en Git. La presentación administrativa en Astro queda pendiente.
+**Estado:** A6.3 completada, validada, compilada y sincronizada en Git mediante el commit `8da0986`.
+
+### Interfaz del panel administrativo — A6.4.1
+
+- El acceso administrativo se implementa dentro del proyecto Astro existente.
+- Se mantienen las rutas y sesiones administrativas independientes de las sesiones de participantes.
+- La ruta `/admin/login` corresponde al acceso administrativo.
+- La ruta `/admin` corresponde a la página inicial de administración.
+- No se incorpora un mecanismo público de registro de administradores.
+- Se reutiliza el cliente HTTP existente sin duplicar la lógica de comunicación con el backend.
+- Debido a la compilación estática actual, la interfaz verifica la sesión administrativa desde el navegador antes de mostrar contenido protegido.
+- La autorización real de los datos y operaciones continúa siendo responsabilidad del backend.
+- Un fallo de conexión no se interpreta como ausencia de sesión.
+- El cierre de sesión administrativa no modifica la sesión del participante.
+- Se conserva la identidad visual existente de la plataforma.
+- La página administrativa inicial será sustituida progresivamente por el layout y la navegación definitiva.
+
+**Estado:** implementación y pruebas funcionales completadas.
 
 ## Propuestas, no cerradas
 

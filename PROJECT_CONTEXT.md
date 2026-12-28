@@ -18,7 +18,11 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - A6 — Bandeja administrativa y revisión manual está en progreso. La autenticación administrativa (A6.1) y los servicios de consulta de comprobantes (A6.2) están implementados en el backend.
 - A6.3 — Corrección de datos y revisión manual: implementación del backend, migración 010 y pruebas unitarias, de regresión, integración y HTTP verificadas en el ambiente local.
 - La revisión manual conserva la evidencia OCR y el historial; solamente se permite aprobar si se cumplen las reglas activas, con la excepción justificada de la regla de fraude.
-- Pendientes de cierre de A6.3: comprobación general, compilación, revisión de cambios y commit/push. Después se continuará con las tareas restantes de A6, incluida la interfaz del panel administrativo.
+- A6.3 se encuentra completada, verificada y sincronizada en Git mediante el commit `8da0986`.
+- A6.4 — Interfaz del panel administrativo está en progreso.
+- A6.4.1 — Autenticación administrativa en Astro: implementación, compilación y pruebas funcionales completadas.
+- El frontend dispone de las rutas `/admin/login` y `/admin`, con verificación de sesión administrativa independiente de los participantes.
+- La siguiente tarea prevista es A6.4.2 — Layout administrativo y navegación, una vez registrada y sincronizada la entrega de A6.4.1.
 - La base de datos local de pruebas es única; no se requiere crear un respaldo para estas pruebas acordadas. Las pruebas de integración utilizan datos temporales y restauran la configuración de reglas. No se autoriza extender esta práctica a producción.
 
 ## Prioridades

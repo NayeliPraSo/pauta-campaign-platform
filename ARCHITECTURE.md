@@ -436,7 +436,38 @@ Las funciones `saveTicketOcrResult` y `recordAutomaticTicketDecision` del reposi
 
 La marca de intervención y el registro de auditoría no dependen de la interfaz visual.
 
-**Estado:** backend implementado y validado para A6.3; interfaz Astro, presentación de fraude y advertencias, comprobación general, compilación y cierre en Git pendientes. Las pruebas realizadas no certifican seguridad para producción.
+**Estado:** backend de A6.1 a A6.3 implementado, validado, compilado y sincronizado en Git mediante el commit `8da0986`. La presentación administrativa completa continúa en desarrollo. Las pruebas realizadas no certifican seguridad para producción.
+
+## Frontend administrativo — A6.4.1
+
+La interfaz administrativa se implementa dentro del proyecto Astro existente, conservando su modalidad de compilación estática.
+
+### Archivos implementados
+
+- `frontend/src/lib/adminAuth.types.ts`: contratos TypeScript de autenticación administrativa.
+- `frontend/src/lib/adminAuth.ts`: servicio de inicio de sesión, consulta de sesión y cierre de sesión administrativa.
+- `frontend/src/pages/admin/login.astro`: formulario de acceso administrativo.
+- `frontend/src/pages/admin/index.astro`: página inicial de administración.
+
+### Autenticación y seguridad
+
+- Reutilización de `apiFetch`, `ApiError` y `BaseLayout`.
+- Consumo de `/api/admin/auth/login`, `/api/admin/auth/me` y `/api/admin/auth/logout`.
+- Cookies HttpOnly independientes de las sesiones de participantes.
+- Verificación de sesión antes de mostrar información administrativa.
+- Redirección al formulario de acceso cuando el backend responde HTTP 401.
+- Redirección al panel cuando existe una sesión administrativa vigente.
+- Manejo independiente de errores de conexión y ausencia de autenticación.
+- Opción de reintentar la verificación ante indisponibilidad del backend.
+- Presentación de datos administrativos mediante `textContent`.
+- Revalidación de sesión al restaurar páginas desde la caché de navegación.
+- Sin almacenamiento de credenciales o tokens en localStorage.
+
+La verificación de sesión desde el navegador controla la presentación de la interfaz. La autenticación y autorización efectivas permanecen exclusivamente en el backend.
+
+El layout administrativo definitivo, la navegación, la bandeja de comprobantes y los formularios de revisión corresponden a tareas posteriores de A6.4.
+
+**Estado:** implementación y validación funcional de A6.4.1 completadas.
 
 ## Invariantes
 

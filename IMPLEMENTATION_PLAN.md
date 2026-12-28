@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 cuenta con el backend implementado y validado en el ambiente local. Pendientes de cierre: verificación general, compilación, revisión documental y commit/push. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
+**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 cuenta con la autenticación administrativa del frontend implementada y validada. La siguiente tarea prevista es A6.4.2 — Layout administrativo y navegación. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
 
 Cada nueva etapa o actividad requiere confirmación del usuario. El avance de la implementación no implica autorización para realizar despliegues, modificar entornos de producción o incorporar funcionalidades fuera del alcance acordado.
 
@@ -259,14 +259,21 @@ Esta diferencia es intencional. No ejecutar `campaign:init` mientras las configu
 
 ### A6 — Bandeja administrativa y revisión manual
 
-**Estado general:** en progreso. Backend de consulta y revisión manual implementado; falta concluir su cierre técnico y la interfaz del panel.
+**Estado general:** en progreso. Backend administrativo completado y sincronizado en Git. Interfaz administrativa en implementación incremental.
 
 | Subactividad    | Descripción                                                                              | Estado                                                     |
 | --------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | A6.1            | Autenticación administrativa                                                             | Backend implementado; sesión y cierre verificados por HTTP |
 | A6.2            | Consulta administrativa de comprobantes                                                  | Backend implementado; detalle verificado por HTTP          |
-| A6.3            | Corrección de datos y revisión manual                                                    | Backend validado; cierre pendiente                         |
-| Restantes de A6 | Interfaz de administración, presentación de fraude y advertencias, verificación integral | Pendientes                                                 |
+| A6.3            | Corrección de datos y revisión manual                                                    | Completada                         |
+| A6.4.1 | Autenticación administrativa en Astro | Implementación y pruebas completadas |
+| A6.4.2 | Layout administrativo y navegación | Pendiente |
+| A6.4.3 | Bandeja de comprobantes, filtros y paginación | Pendiente |
+| A6.4.4 | Detalle y visualización del comprobante original | Pendiente |
+| A6.4.5 | Presentación de datos OCR y alertas de Veryfi | Pendiente |
+| A6.4.6 | Formularios de corrección, aprobación y rechazo | Pendiente |
+| A6.4.7 | Historial de auditoría | Pendiente |
+| A6.4.8 | Pruebas integrales del panel | Pendiente |
 
 #### A6.1 — Autenticación administrativa
 
@@ -301,7 +308,9 @@ Esta diferencia es intencional. No ejecutar `campaign:init` mientras las configu
 | TypeScript backend (`pnpm --dir backend check`)       | Sin errores                                                  |
 | Regresión: validación y módulos administrativos       | 209 pruebas exitosas, incluidas las 35 unitarias de revisión |
 | Integración de revisión administrativa con PostgreSQL | 71 pruebas exitosas, sin fallos ni omisiones                 |
-| Total de los dos grupos de pruebas                    | 280 pruebas exitosas                                         |
+| Autenticación administrativa | 15 pruebas exitosas |
+| Repositorio de comprobantes | 22 pruebas exitosas |
+| Total de pruebas automatizadas | 317 pruebas exitosas |
 
 La ejecución de integración sin las variables de activación omite la suite; esa ejecución no se contabiliza como una prueba exitosa. La ejecución habilitada confirmó las 71 pruebas.
 
@@ -353,15 +362,80 @@ Se verificaron 24 solicitudes con curl en la API local, utilizando un comprobant
 - Las comprobaciones de limpieza de las pruebas de integración devolvieron cero participantes, administradores y comprobantes temporales.
 - No se solicitó un respaldo adicional de la única base de datos local de pruebas, conforme a la indicación del usuario.
 
-##### Pendientes de cierre
+##### Cierre de A6.3 — 28 de diciembre de 2026
 
-- Verificar los cambios de documentación en el repositorio local.
-- Ejecutar comprobaciones estáticas y compilación general de backend y frontend, y revisar las pruebas de regresión adicionales que correspondan a los archivos modificados.
-- Revisar `git status`, `git diff` y `git diff --check`; registrar únicamente los archivos correspondientes, realizar commit y push, y comprobar la sincronización con el remoto.
-- No se ha confirmado todavía el resultado del build general ni el commit/push de A6.3.
-- Continuar con la interfaz administrativa de Astro, la presentación de información de fraude y advertencias y las verificaciones restantes de A6 una vez cerrado el bloque actual y confirmado el siguiente objetivo.
+- Comprobación estática exitosa del backend.
+- Comprobación estática exitosa de 20 archivos del frontend, sin errores, advertencias ni sugerencias.
+- Compilación exitosa del backend y frontend.
+- Generación correcta de las cinco páginas existentes del frontend.
+- Ejecución adicional de 37 pruebas automatizadas de autenticación administrativa y repositorio de comprobantes.
+- Total de 317 pruebas automatizadas exitosas.
+- 24 comprobaciones funcionales HTTP exitosas.
+- Verificación de `git diff --check` y revisión de archivos registrados.
+- Commit `8da0986`: implementar autenticación, consulta y revisión manual de comprobantes.
+- Push exitoso y sincronización comprobada entre `main` y `origin/main`.
+- Directorio de trabajo limpio al finalizar el cierre.
 
-**Estado de A6.3:** implementación y validación del backend completadas; pendiente cierre de entrega y sincronización en Git. Las pruebas locales no constituyen certificación de producción.
+**Estado de A6.3:** completada en implementación, validación, compilación y registro en Git. Las pruebas locales no constituyen una certificación de producción.
+
+### A6.4 — Interfaz del panel administrativo
+
+La interfaz administrativa se desarrollará incrementalmente sobre Astro y TypeScript, utilizando los servicios existentes del backend.
+
+#### A6.4.1 — Autenticación administrativa
+
+##### Implementación realizada
+
+- Creación de contratos TypeScript para autenticación administrativa.
+- Servicio de autenticación administrativa reutilizando el cliente HTTP existente.
+- Página de inicio de sesión en `/admin/login`.
+- Página administrativa inicial en `/admin`.
+- Verificación de sesión y protección visual del contenido.
+- Inicio y cierre de sesión.
+- Redirecciones según el estado de autenticación.
+- Manejo de errores de conexión y opción de reintentar.
+- Aislamiento entre sesiones administrativas y de participantes.
+- Revalidación de sesión ante restauraciones desde la caché de navegación.
+
+##### Archivos incorporados
+
+- `frontend/src/lib/adminAuth.types.ts`
+- `frontend/src/lib/adminAuth.ts`
+- `frontend/src/pages/admin/login.astro`
+- `frontend/src/pages/admin/index.astro`
+
+##### Verificaciones estáticas
+
+- `pnpm --dir frontend check`: 24 archivos analizados, cero errores, advertencias y sugerencias.
+- `pnpm --dir frontend build`: compilación exitosa de siete páginas estáticas.
+
+##### Pruebas funcionales
+
+| Prueba | Resultado |
+| --- | --- |
+| Acceso administrativo sin sesión | Superada |
+| Credenciales incorrectas | Superada |
+| Inicio de sesión con credenciales correctas | Superada |
+| Conservación de sesión al recargar | Superada |
+| Redirección desde el login con sesión vigente | Superada |
+| Acceso al dashboard sin sesión de participante | Superada |
+| Sesiones administrativa y de participante simultáneas | Superada |
+| Cierre de sesión administrativa | Superada |
+| Conservación de sesión del participante | Superada |
+| Acceso administrativo después del logout | Superada |
+| Manejo de indisponibilidad del backend | Superada |
+| Recuperación mediante el botón Reintentar | Superada |
+
+Las comprobaciones funcionales se realizaron en el navegador y en el ambiente local de pruebas.
+
+##### Alcance y limitaciones
+
+- La página `/admin` constituye una interfaz inicial de autenticación y no el panel administrativo definitivo.
+- La compilación del frontend continúa siendo estática.
+- La verificación visual de sesión no sustituye la autorización del backend.
+- La bandeja de comprobantes, navegación, presentación de fraude y revisión manual desde la interfaz permanecen pendientes.
+
+**Estado:** implementación, compilación y validación funcional completadas. El cierre de entrega se realiza mediante commit y push antes de comenzar A6.4.2.
 
 ## Etapa 3 — Trivia
 
