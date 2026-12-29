@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 se encuentra completada y sincronizada en Git. A6.4.2 cuenta con el layout administrativo implementado y validado. La siguiente tarea prevista es A6.4.3 — Bandeja de comprobantes, filtros y paginación. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
+**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 se encuentra completada y sincronizada en Git. A6.4.2 se encuentra completada y sincronizada en Git. A6.4.3 cuenta con la bandeja administrativa implementada y validada. La siguiente tarea prevista es A6.4.4 — Detalle y visualización del comprobante original. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
 
 Cada nueva etapa o actividad requiere confirmación del usuario. El avance de la implementación no implica autorización para realizar despliegues, modificar entornos de producción o incorporar funcionalidades fuera del alcance acordado.
 
@@ -267,8 +267,8 @@ Esta diferencia es intencional. No ejecutar `campaign:init` mientras las configu
 | A6.2            | Consulta administrativa de comprobantes                                                  | Backend implementado; detalle verificado por HTTP          |
 | A6.3            | Corrección de datos y revisión manual                                                    | Completada                         |
 | A6.4.1 | Autenticación administrativa en Astro | Completada |
-| A6.4.2 | Layout administrativo y navegación | Implementación y pruebas completadas |
-| A6.4.3 | Bandeja de comprobantes, filtros y paginación | Pendiente |
+| A6.4.2 | Layout administrativo y navegación | Completada |
+| A6.4.3 | Bandeja de comprobantes, filtros y paginación | Implementación y pruebas completadas |
 | A6.4.4 | Detalle y visualización del comprobante original | Pendiente |
 | A6.4.5 | Presentación de datos OCR y alertas de Veryfi | Pendiente |
 | A6.4.6 | Formularios de corrección, aprobación y rechazo | Pendiente |
@@ -491,7 +491,74 @@ Total de comprobaciones funcionales: 10 de 10 superadas.
 - No se crearon nuevas rutas.
 - La bandeja de comprobantes se implementará durante A6.4.3.
 
-**Estado:** implementación, compilación y validación funcional completadas. El cierre de entrega se realiza mediante commit y push antes de comenzar A6.4.3.
+**Estado:** A6.4.2 completada, compilada y sincronizada en Git mediante el commit `9d70a09`.
+
+#### A6.4.3 — Bandeja de comprobantes, filtros y paginación
+
+##### Implementación realizada
+
+- Contratos TypeScript de consulta administrativa.
+- Servicio de comunicación con la API.
+- Nueva ruta `/admin/tickets`.
+- Incorporación de Comprobantes al menú administrativo.
+- Tabla con identificador, participante, comercio, folio, fecha de compra, importe, estado y fecha de registro.
+- Búsqueda y filtros desde el backend.
+- Paginación y selección de cantidad por página.
+- Indicadores visuales de los cinco estados.
+- Manejo de carga, errores y resultados vacíos.
+- Cancelación de solicitudes anteriores.
+- Protección de consultas mediante sesión administrativa.
+- Adaptación de la tabla a dispositivos móviles.
+
+##### Archivos incorporados
+
+- `frontend/src/lib/adminTickets.types.ts`
+- `frontend/src/lib/adminTickets.ts`
+- `frontend/src/pages/admin/tickets.astro`
+
+##### Archivo modificado
+
+- `frontend/src/components/admin/AdminNavigation.astro`
+
+##### Verificaciones estáticas
+
+- Se corrigieron los errores iniciales de nulabilidad de TypeScript mediante referencias del DOM previamente validadas.
+- `pnpm --dir frontend check`: 30 archivos analizados, cero errores, advertencias y sugerencias.
+- `pnpm --dir frontend build`: ocho páginas estáticas generadas correctamente.
+- `git diff --check`: sin errores.
+
+##### Pruebas funcionales
+
+| Prueba | Resultado |
+| --- | --- |
+| Consulta del listado de comprobantes | Superada |
+| Selección de Comprobantes en el menú | Superada |
+| Presentación de datos e indicadores de estado | Superada |
+| Búsqueda por comercio | Superada |
+| Búsqueda por identificador | Superada |
+| Filtro por estado | Superada |
+| Combinación de búsqueda y estado | Superada |
+| Paginación con cinco registros por página | Superada |
+| Cambio de cantidad y regreso a primera página | Superada |
+| Restablecimiento de filtros | Superada |
+| Manejo de resultados vacíos | Superada |
+| Adaptación a pantallas móviles | Superada |
+| Acceso sin sesión administrativa | Superada |
+| Indisponibilidad y recuperación del backend | Superada |
+| Revocación de sesión durante una consulta | Superada |
+
+Total de comprobaciones funcionales: 15 de 15 superadas.
+
+##### Alcance y limitaciones
+
+- No se realizaron modificaciones en el backend.
+- No se incorporaron dependencias adicionales.
+- No se insertaron registros adicionales para probar la paginación.
+- No se incorporaron operaciones de escritura ni revisión manual.
+- La búsqueda por nombre y correo está contemplada en el contrato existente; las pruebas de búsqueda documentadas del frontend verificaron comercio e identificador.
+- La visualización del detalle y del archivo original corresponde a A6.4.4.
+
+**Estado:** implementación, compilación y validación funcional completadas. El cierre de entrega se realiza mediante commit y push antes de comenzar A6.4.4.
 
 ## Etapa 3 — Trivia
 

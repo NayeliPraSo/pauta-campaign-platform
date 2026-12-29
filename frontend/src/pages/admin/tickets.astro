@@ -1,0 +1,1086 @@
+---
+/**
+ * Bandeja administrativa de comprobantes.
+ *
+ * Permite consultar los comprobantes registrados,
+ * aplicar filtros y navegar entre páginas de resultados.
+ *
+ * La consulta se inicia después de que AdminLayout
+ * confirma la sesión administrativa.
+ *
+ * Esta página no modifica los comprobantes.
+ */
+
+import AdminLayout from "../../layouts/AdminLayout.astro";
+
+import {
+  ADMIN_TICKET_STATUSES,
+  ADMIN_TICKET_STATUS_LABELS,
+  ADMIN_TICKET_PAGE_SIZES,
+  DEFAULT_ADMIN_TICKET_LIMIT,
+} from "../../lib/adminTickets.types";
+---
+
+<AdminLayout
+  title="Comprobantes"
+  description="Consulta administrativa de comprobantes registrados."
+>
+  <section
+    id="tickets-page"
+    class="tickets-page"
+    aria-labelledby="tickets-title"
+  >
+    <header class="page-heading">
+      <h1 id="tickets-title">Comprobantes</h1>
+
+      <p>Consulta los comprobantes registrados en la campaña.</p>
+    </header>
+
+    <section class="filters-card" aria-label="Filtros de comprobantes">
+      <form id="tickets-filters" class="filters-form">
+        <div class="form-field search-field">
+          <label for="tickets-search">Buscar</label>
+
+          <input
+            id="tickets-search"
+            name="search"
+            type="search"
+            placeholder="Participante, correo, comercio o ID"
+            maxlength="255"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="tickets-status">Estado</label>
+
+          <select id="tickets-status" name="status">
+            <option value="">Todos los estados</option>
+
+            {ADMIN_TICKET_STATUSES.map((status) => (
+              <option value={status}>
+                {ADMIN_TICKET_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="tickets-limit">Por página</label>
+
+          <select id="tickets-limit" name="limit">
+            {ADMIN_TICKET_PAGE_SIZES.map((limit) => (
+              <option
+                value={limit}
+                selected={limit === DEFAULT_ADMIN_TICKET_LIMIT}
+              >
+                {limit}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          <button type="submit" class="primary-button">
+            Aplicar filtros
+          </button>
+
+          <button id="tickets-clear" type="button" class="secondary-button">
+            Limpiar
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <div class="results-feedback">
+      <p
+        id="tickets-message"
+        class="results-message"
+        role="status"
+        aria-live="polite"
+      ></p>
+
+      <button id="tickets-retry" type="button" class="secondary-button" hidden>
+        Reintentar
+      </button>
+    </div>
+
+    <section
+      id="tickets-results"
+      class="results-card"
+      aria-label="Resultados de comprobantes"
+      hidden
+    >
+      <div
+        class="table-container"
+        tabindex="0"
+        aria-label="Tabla de comprobantes"
+      >
+        <table class="tickets-table">
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Participante</th>
+              <th scope="col">Comercio y folio</th>
+              <th scope="col">Fecha de compra</th>
+              <th scope="col">Importe</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Registro</th>
+            </tr>
+          </thead>
+
+          <tbody id="tickets-table-body"></tbody>
+        </table>
+      </div>
+
+      <nav class="pagination" aria-label="Paginación de comprobantes">
+        <p id="tickets-pagination-message"></p>
+
+        <div class="pagination-actions">
+          <button
+            id="tickets-previous"
+            type="button"
+            class="secondary-button"
+            disabled
+          >
+            Anterior
+          </button>
+
+          <button
+            id="tickets-next"
+            type="button"
+            class="secondary-button"
+            disabled
+          >
+            Siguiente
+          </button>
+        </div>
+      </nav>
+    </section>
+  </section>
+</AdminLayout>
+
+<script>
+  import { ApiError } from "../../lib/api";
+
+  import { obtenerComprobantesAdmin } from "../../lib/adminTickets";
+
+  import {
+    ADMIN_TICKET_STATUSES,
+    ADMIN_TICKET_STATUS_LABELS,
+    DEFAULT_ADMIN_TICKET_LIMIT,
+  } from "../../lib/adminTickets.types";
+
+  import type {
+    AdminTicketFilters,
+    AdminTicketSummary,
+    AdminTicketPagination,
+  } from "../../lib/adminTickets.types";
+
+  /**
+   * Formatear fechas de compra sin desplazamientos
+   * provocados por la zona horaria del navegador.
+   *
+   * El backend devuelve estas fechas como YYYY-MM-DD,
+   * por lo que no representan un instante de tiempo.
+   */
+  function formatearFechaCompra(value: string | null): string {
+    if (!value) {
+      return "—";
+    }
+
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+
+    if (!match) {
+      return "—";
+    }
+
+    const [, year, month, day] = match;
+
+    return `${day}/${month}/${year}`;
+  }
+
+  /**
+   * Formatear marcas de tiempo de PostgreSQL
+   * utilizando la zona horaria del navegador.
+   */
+  function formatearFechaRegistro(value: string): string {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return "—";
+    }
+
+    return new Intl.DateTimeFormat("es-MX", {
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(date);
+  }
+
+  /**
+   * Presentar el importe sin asumir una moneda
+   * cuando la información del comprobante es incompleta.
+   */
+  function formatearImporte(
+    value: number | null,
+    currency: string | null,
+  ): string {
+    if (value === null || !Number.isFinite(value)) {
+      return "—";
+    }
+
+    const currencyCode = currency?.trim().toUpperCase();
+
+    if (currencyCode && /^[A-Z]{3}$/.test(currencyCode)) {
+      return new Intl.NumberFormat("es-MX", {
+        style: "currency",
+        currency: currencyCode,
+        currencyDisplay: "code",
+      }).format(value);
+    }
+
+    const amount = new Intl.NumberFormat("es-MX", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+
+    return `${amount} (moneda sin confirmar)`;
+  }
+
+  /**
+   * Crear una celda de texto.
+   *
+   * Se utiliza textContent para evitar interpretar como
+   * HTML los datos de participantes o resultados OCR.
+   */
+  function crearCelda(value: string, className?: string): HTMLTableCellElement {
+    const cell = document.createElement("td");
+
+    cell.textContent = value;
+
+    if (className) {
+      cell.className = className;
+    }
+
+    return cell;
+  }
+
+  /**
+   * Crear una celda con información principal y secundaria.
+   */
+  function crearCeldaConDetalle(
+    primary: string,
+    secondary: string | null,
+  ): HTMLTableCellElement {
+    const cell = document.createElement("td");
+
+    const title = document.createElement("strong");
+
+    title.className = "cell-primary";
+    title.textContent = primary;
+
+    cell.append(title);
+
+    if (secondary) {
+      const detail = document.createElement("span");
+
+      detail.className = "cell-secondary";
+      detail.textContent = secondary;
+
+      cell.append(detail);
+    }
+
+    return cell;
+  }
+
+  /**
+   * Crear el indicador visual de estado.
+   *
+   * La etiqueta textual permite identificar el estado
+   * sin depender exclusivamente del color.
+   */
+  function crearCeldaEstado(
+    status: AdminTicketSummary["status"],
+  ): HTMLTableCellElement {
+    const cell = document.createElement("td");
+    const badge = document.createElement("span");
+
+    badge.className = "status-badge";
+    badge.dataset.status = status;
+
+    badge.textContent =
+      ADMIN_TICKET_STATUS_LABELS[status] ?? "Estado desconocido";
+
+    cell.append(badge);
+
+    return cell;
+  }
+
+  /**
+   * Construir una fila de la bandeja administrativa.
+   *
+   * Los identificadores permanecen como cadenas
+   * para conservar la precisión de BIGINT.
+   */
+  function crearFila(ticket: AdminTicketSummary): HTMLTableRowElement {
+    const row = document.createElement("tr");
+
+    row.append(
+      crearCelda(`#${ticket.id}`, "ticket-id"),
+
+      crearCeldaConDetalle(
+        ticket.participant.fullName,
+        ticket.participant.email,
+      ),
+
+      crearCeldaConDetalle(
+        ticket.merchantName ?? "—",
+        ticket.ticketNumber ? `Folio: ${ticket.ticketNumber}` : null,
+      ),
+
+      crearCelda(formatearFechaCompra(ticket.purchaseDate), "date-cell"),
+
+      crearCelda(
+        formatearImporte(ticket.totalAmount, ticket.currency),
+        "amount-cell",
+      ),
+
+      crearCeldaEstado(ticket.status),
+
+      crearCelda(formatearFechaRegistro(ticket.createdAt), "date-cell"),
+    );
+
+    return row;
+  }
+
+  /**
+   * Inicializar la bandeja después de obtener
+   * una sesión administrativa válida.
+   *
+   * AdminLayout permanece como responsable de
+   * verificar la autenticación.
+   */
+  function inicializarBandeja(): void {
+    // Recuperar los elementos necesarios para la bandeja.
+    const elements = {
+      layout: document.querySelector<HTMLElement>("#admin-layout"),
+      form: document.querySelector<HTMLFormElement>("#tickets-filters"),
+      searchInput: document.querySelector<HTMLInputElement>("#tickets-search"),
+      statusSelect:
+        document.querySelector<HTMLSelectElement>("#tickets-status"),
+      limitSelect: document.querySelector<HTMLSelectElement>("#tickets-limit"),
+      clearButton: document.querySelector<HTMLButtonElement>("#tickets-clear"),
+      message: document.querySelector<HTMLElement>("#tickets-message"),
+      retryButton: document.querySelector<HTMLButtonElement>("#tickets-retry"),
+      results: document.querySelector<HTMLElement>("#tickets-results"),
+      tableBody: document.querySelector<HTMLTableSectionElement>(
+        "#tickets-table-body",
+      ),
+      paginationMessage: document.querySelector<HTMLElement>(
+        "#tickets-pagination-message",
+      ),
+      previousButton:
+        document.querySelector<HTMLButtonElement>("#tickets-previous"),
+      nextButton: document.querySelector<HTMLButtonElement>("#tickets-next"),
+    };
+
+    // Detener la inicialización si falta algún elemento.
+    if (
+      !elements.layout ||
+      !elements.form ||
+      !elements.searchInput ||
+      !elements.statusSelect ||
+      !elements.limitSelect ||
+      !elements.clearButton ||
+      !elements.message ||
+      !elements.retryButton ||
+      !elements.results ||
+      !elements.tableBody ||
+      !elements.paginationMessage ||
+      !elements.previousButton ||
+      !elements.nextButton
+    ) {
+      return;
+    }
+
+    // Crear referencias no anulables después de la validación.
+    // Esto conserva el tipado correcto dentro de las
+    // funciones internas y las operaciones asíncronas.
+    const layout = elements.layout;
+    const form = elements.form;
+    const searchInput = elements.searchInput;
+    const statusSelect = elements.statusSelect;
+    const limitSelect = elements.limitSelect;
+    const clearButton = elements.clearButton;
+    const message = elements.message;
+    const retryButton = elements.retryButton;
+    const results = elements.results;
+    const tableBody = elements.tableBody;
+    const paginationMessage = elements.paginationMessage;
+    const previousButton = elements.previousButton;
+    const nextButton = elements.nextButton;
+
+    const initialFilters: AdminTicketFilters = {
+      status: null,
+      search: "",
+      page: 1,
+      limit: DEFAULT_ADMIN_TICKET_LIMIT,
+    };
+
+    // Mantener el formulario sincronizado con la
+    // configuración inicial de la consulta.
+    form.reset();
+
+    let filters: AdminTicketFilters = {
+      ...initialFilters,
+    };
+
+    let pagination: AdminTicketPagination | null = null;
+
+    let activeRequest: AbortController | null = null;
+
+    let layoutVisible = false;
+
+    /**
+     * Eliminar los resultados anteriores y cancelar
+     * cualquier solicitud pendiente.
+     *
+     * Se utiliza también cuando el layout administrativo
+     * vuelve a ocultarse.
+     */
+    function detenerConsulta(): void {
+      layoutVisible = false;
+
+      activeRequest?.abort();
+      activeRequest = null;
+
+      pagination = null;
+
+      tableBody.replaceChildren();
+
+      results.hidden = true;
+      retryButton.hidden = true;
+
+      message.textContent = "";
+      message.removeAttribute("data-status");
+
+      paginationMessage.textContent = "";
+
+      previousButton.disabled = true;
+      nextButton.disabled = true;
+    }
+
+    /**
+     * Presentar los resultados y actualizar la paginación
+     * utilizando exclusivamente los valores devueltos
+     * por el backend.
+     */
+    function mostrarResultados(
+      tickets: AdminTicketSummary[],
+      currentPagination: AdminTicketPagination,
+    ): void {
+      pagination = currentPagination;
+
+      tableBody.replaceChildren();
+
+      if (tickets.length === 0) {
+        results.hidden = true;
+
+        message.textContent =
+          "No se encontraron comprobantes con los filtros indicados.";
+
+        if (currentPagination.total === 0) {
+          filters.page = 1;
+        }
+
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+
+      for (const ticket of tickets) {
+        fragment.append(crearFila(ticket));
+      }
+
+      tableBody.append(fragment);
+
+      const { page, limit, total, totalPages } = currentPagination;
+
+      const first = (page - 1) * limit + 1;
+
+      const last = Math.min(first + tickets.length - 1, total);
+
+      message.textContent = `Mostrando ${first}–${last} de ${total} comprobantes.`;
+
+      paginationMessage.textContent = `Página ${page} de ${totalPages}`;
+
+      previousButton.disabled = page <= 1;
+
+      nextButton.disabled = page >= totalPages;
+
+      results.hidden = false;
+    }
+
+    /**
+     * Recuperar una página de resultados.
+     *
+     * Las solicitudes anteriores se cancelan para evitar
+     * que una respuesta desactualizada sobrescriba una
+     * consulta más reciente.
+     */
+    async function cargarComprobantes(
+      nextFilters: AdminTicketFilters,
+    ): Promise<void> {
+      if (!layoutVisible || layout.hidden) {
+        return;
+      }
+
+      activeRequest?.abort();
+
+      const controller = new AbortController();
+
+      activeRequest = controller;
+
+      const requestFilters = {
+        ...nextFilters,
+      };
+
+      filters = requestFilters;
+
+      pagination = null;
+
+      tableBody.replaceChildren();
+
+      results.hidden = true;
+      retryButton.hidden = true;
+
+      previousButton.disabled = true;
+      nextButton.disabled = true;
+
+      message.removeAttribute("data-status");
+
+      message.textContent = "Cargando comprobantes...";
+
+      try {
+        const response = await obtenerComprobantesAdmin(
+          requestFilters,
+          controller.signal,
+        );
+
+        // Ignorar respuestas de consultas sustituidas
+        // o de un layout que ya no se encuentra visible.
+        if (activeRequest !== controller || !layoutVisible || layout.hidden) {
+          return;
+        }
+
+        const currentPagination = response.pagination;
+
+        /**
+         * Si los registros cambiaron y la página solicitada
+         * dejó de existir, consultar la última página válida.
+         */
+        if (
+          currentPagination.totalPages > 0 &&
+          requestFilters.page > currentPagination.totalPages
+        ) {
+          await cargarComprobantes({
+            ...requestFilters,
+            page: currentPagination.totalPages,
+          });
+
+          return;
+        }
+
+        mostrarResultados(response.data, currentPagination);
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          activeRequest !== controller ||
+          !layoutVisible
+        ) {
+          return;
+        }
+
+        // La sesión puede expirar después de la
+        // verificación inicial del layout.
+        if (error instanceof ApiError && error.status === 401) {
+          detenerConsulta();
+
+          layout.hidden = true;
+
+          window.location.replace("/admin/login");
+
+          return;
+        }
+
+        message.dataset.status = "error";
+
+        message.textContent =
+          error instanceof ApiError
+            ? error.message
+            : "No fue posible consultar los comprobantes. Inténtalo nuevamente.";
+
+        retryButton.hidden = false;
+      } finally {
+        if (activeRequest === controller) {
+          activeRequest = null;
+        }
+      }
+    }
+
+    /**
+     * Aplicar los filtros seleccionados.
+     *
+     * Cada nueva búsqueda comienza en la primera página.
+     */
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      if (!form.reportValidity()) {
+        return;
+      }
+
+      const status =
+        ADMIN_TICKET_STATUSES.find((value) => value === statusSelect.value) ??
+        null;
+
+      const nextFilters: AdminTicketFilters = {
+        search: searchInput.value.trim(),
+        status,
+        limit: Number(limitSelect.value),
+        page: 1,
+      };
+
+      void cargarComprobantes(nextFilters);
+    });
+
+    /**
+     * Restablecer los filtros y la paginación inicial.
+     */
+    clearButton.addEventListener("click", () => {
+      form.reset();
+
+      void cargarComprobantes({
+        ...initialFilters,
+      });
+    });
+
+    /**
+     * Consultar la página anterior manteniendo
+     * los filtros aplicados.
+     */
+    previousButton.addEventListener("click", () => {
+      if (!pagination || pagination.page <= 1) {
+        return;
+      }
+
+      void cargarComprobantes({
+        ...filters,
+        page: pagination.page - 1,
+      });
+    });
+
+    /**
+     * Consultar la página siguiente manteniendo
+     * los filtros aplicados.
+     */
+    nextButton.addEventListener("click", () => {
+      if (!pagination || pagination.page >= pagination.totalPages) {
+        return;
+      }
+
+      void cargarComprobantes({
+        ...filters,
+        page: pagination.page + 1,
+      });
+    });
+
+    /**
+     * Repetir la última consulta después de un error.
+     */
+    retryButton.addEventListener("click", () => {
+      void cargarComprobantes({
+        ...filters,
+      });
+    });
+
+    /**
+     * Esperar hasta que AdminLayout confirme la sesión.
+     *
+     * El layout existente elimina el atributo hidden
+     * únicamente después de verificar la autenticación.
+     */
+    function sincronizarLayout(): void {
+      if (layout.hidden) {
+        if (layoutVisible) {
+          detenerConsulta();
+        }
+
+        return;
+      }
+
+      if (!layoutVisible) {
+        layoutVisible = true;
+
+        void cargarComprobantes({
+          ...filters,
+        });
+      }
+    }
+
+    // Observar el cambio de visibilidad sin duplicar
+    // la solicitud de autenticación de AdminLayout.
+    const observer = new MutationObserver(() => {
+      sincronizarLayout();
+    });
+
+    observer.observe(layout, {
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
+
+    /**
+     * Cancelar las consultas pendientes al abandonar
+     * la página y limpiar los resultados visibles.
+     */
+    window.addEventListener("pagehide", () => {
+      observer.disconnect();
+
+      detenerConsulta();
+    });
+
+    // También contempla el caso en que el layout
+    // ya haya verificado la sesión antes de este script.
+    sincronizarLayout();
+  }
+
+  inicializarBandeja();
+</script>
+
+<style>
+  .tickets-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .page-heading h1 {
+    margin: 0;
+    color: #1e293b;
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    line-height: 1.2;
+  }
+
+  .page-heading p {
+    margin: 10px 0 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .filters-card,
+  .results-card {
+    min-width: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 20px rgb(15 23 42 / 3%);
+  }
+
+  .filters-card {
+    padding: 24px;
+  }
+
+  .filters-form {
+    display: grid;
+    grid-template-columns:
+      minmax(220px, 1fr)
+      minmax(160px, 0.5fr)
+      minmax(100px, 0.25fr);
+    align-items: end;
+    gap: 20px;
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .form-field label {
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .form-field input,
+  .form-field select {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #1e293b;
+    font-size: 14px;
+  }
+
+  .filter-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 12px;
+  }
+
+  .primary-button,
+  .secondary-button {
+    min-height: 42px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background-color 0.2s ease;
+  }
+
+  .primary-button {
+    border: 1px solid #c94c08;
+    background: #c94c08;
+    color: #fff;
+  }
+
+  .primary-button:hover {
+    background: #a83e06;
+  }
+
+  .secondary-button {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+  }
+
+  .secondary-button:hover:not(:disabled) {
+    border-color: #ea5b0c;
+    background: #fff7ed;
+    color: #c94c08;
+  }
+
+  .secondary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .primary-button:focus-visible,
+  .secondary-button:focus-visible,
+  .form-field input:focus-visible,
+  .form-field select:focus-visible,
+  .table-container:focus-visible {
+    outline: 2px solid #ea5b0c;
+    outline-offset: 2px;
+  }
+
+  .results-feedback {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .results-message {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .results-message[data-status="error"] {
+    color: #b91c1c;
+  }
+
+  .results-card {
+    overflow: hidden;
+  }
+
+  /*
+   * Permitir el desplazamiento horizontal de la tabla
+   * sin desbordar todo el layout en pantallas pequeñas.
+   */
+  .table-container {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .tickets-table {
+    width: 100%;
+    min-width: 1020px;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .tickets-table thead {
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+  }
+
+  .tickets-table th {
+    padding: 16px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /*
+   * Las filas se crean desde JavaScript, por lo que
+   * necesitan selectores globales limitados a la tabla.
+   */
+  .tickets-table :global(td) {
+    padding: 16px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.5;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+
+  .tickets-table :global(tr:last-child td) {
+    border-bottom: 0;
+  }
+
+  .tickets-table :global(tbody tr:hover) {
+    background: #f8fafc;
+  }
+
+  .tickets-table :global(.ticket-id) {
+    color: #1e293b;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .tickets-table :global(.cell-primary) {
+    display: block;
+    color: #1e293b;
+    font-weight: 600;
+  }
+
+  .tickets-table :global(.cell-secondary) {
+    display: block;
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 12px;
+  }
+
+  .tickets-table :global(.date-cell),
+  .tickets-table :global(.amount-cell) {
+    white-space: nowrap;
+  }
+
+  .tickets-table :global(.status-badge) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .tickets-table :global(.status-badge[data-status="pending"]) {
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .tickets-table :global(.status-badge[data-status="processing"]) {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+
+  .tickets-table :global(.status-badge[data-status="requires_review"]) {
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  .tickets-table :global(.status-badge[data-status="approved"]) {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  .tickets-table :global(.status-badge[data-status="rejected"]) {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 16px 20px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .pagination p {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+  }
+
+  .pagination-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 1024px) {
+    .filters-form {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .search-field {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .filters-card {
+      padding: 16px;
+    }
+
+    .filters-form {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .filter-actions {
+      justify-content: stretch;
+    }
+
+    .filter-actions button {
+      flex: 1;
+    }
+
+    .pagination {
+      padding: 12px 16px;
+    }
+
+    .pagination-actions {
+      width: 100%;
+    }
+
+    .pagination-actions button {
+      flex: 1;
+    }
+  }
+</style>

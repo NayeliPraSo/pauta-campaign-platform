@@ -497,6 +497,47 @@ Los componentes visuales no sustituyen los controles de autorización del backen
 
 Las nuevas páginas administrativas deberán reutilizar `AdminLayout`. La navegación incorporará únicamente rutas que estén implementadas.
 
+**Estado:** A6.4.2 completada y sincronizada en Git mediante el commit `9d70a09`.
+
+## Bandeja administrativa de comprobantes — A6.4.3
+
+### Archivos implementados
+
+- `frontend/src/lib/adminTickets.types.ts`: contratos de consulta, estados, etiquetas y opciones de paginación.
+- `frontend/src/lib/adminTickets.ts`: servicio de consulta administrativa.
+- `frontend/src/pages/admin/tickets.astro`: interfaz de consulta, filtros, tabla y paginación.
+
+Se actualizó `AdminNavigation.astro` para incorporar la ruta `/admin/tickets`.
+
+### Consulta de comprobantes
+
+- Reutilización de `AdminLayout` y `apiFetch`.
+- Consumo de `GET /api/admin/tickets`.
+- Búsqueda por nombre del participante, correo electrónico, comercio o identificador del comprobante.
+- Filtro por cualquiera de los cinco estados técnicos existentes.
+- Paginación desde PostgreSQL mediante los parámetros `page` y `limit`.
+- Cantidades disponibles de 5, 10, 20, 50 y 100 registros por página.
+- Cantidad inicial de 20 registros.
+- Conservación de filtros al navegar entre páginas.
+- Restablecimiento de la primera página al aplicar nuevos filtros.
+- Manejo de resultados vacíos y páginas que dejan de existir.
+
+### Presentación y seguridad
+
+- Conservación de identificadores BIGINT como cadenas.
+- Formateo de fechas de compra sin desplazamiento de zona horaria.
+- Presentación de importes sin asumir una moneda desconocida.
+- Indicadores visuales y textuales de estado.
+- Desplazamiento horizontal de la tabla en pantallas pequeñas.
+- Inicio de la consulta después de verificar la sesión administrativa mediante el estado de visibilidad de `AdminLayout`.
+- Cancelación de solicitudes anteriores mediante `AbortController`.
+- Limpieza de resultados al abandonar u ocultar la página.
+- Presentación segura de datos mediante `textContent`.
+- Redirección al login administrativo ante HTTP 401.
+- Recuperación de consultas fallidas mediante Reintentar, conservando los filtros aplicados.
+
+No se modificaron el backend, la base de datos ni las reglas de validación.
+
 **Estado:** implementación, compilación y validación funcional completadas.
 
 ## Invariantes

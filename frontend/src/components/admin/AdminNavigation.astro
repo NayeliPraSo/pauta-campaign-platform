@@ -19,28 +19,38 @@ interface AdminNavigationItem {
 
 const { currentPath = Astro.url.pathname } = Astro.props;
 
-// Incorporar nuevas secciones conforme avance A6.4.
 const navigationItems: readonly AdminNavigationItem[] = [
   {
     id: "dashboard",
     label: "Inicio",
     href: "/admin",
   },
+  {
+    id: "tickets",
+    label: "Comprobantes",
+    href: "/admin/tickets",
+  },
 ];
 
-// Evitar diferencias por diagonales finales en la URL.
+// Normalizar la URL para evitar diferencias
+// producidas por las diagonales finales.
 const normalizedPath = currentPath.replace(/\/+$/, "") || "/";
 ---
 
 <nav class="admin-navigation" aria-label="Navegación administrativa">
   {navigationItems.map((item) => {
-    const isActive = normalizedPath === item.href;
+    // Inicio solo se selecciona en la ruta principal.
+    // Las demás secciones también pueden contener
+    // páginas secundarias en actividades posteriores.
+    const isActive =
+      normalizedPath === item.href ||
+      (item.href !== "/admin" && normalizedPath.startsWith(`${item.href}/`));
 
     return (
       <a
         href={item.href}
         class:list={["nav-link", { "is-active": isActive }]}
-        aria-current={isActive ? "page" : undefined}
+        aria-current={normalizedPath === item.href ? "page" : undefined}
       >
         {item.label}
       </a>

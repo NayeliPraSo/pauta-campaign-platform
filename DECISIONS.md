@@ -152,6 +152,23 @@
 - Conservar la autorización efectiva de las operaciones en el backend.
 - No modificar el funcionamiento del panel de participantes.
 
+**Estado:** A6.4.2 completada y sincronizada en Git mediante el commit `9d70a09`.
+
+### Bandeja administrativa — A6.4.3
+
+- Reutilizar las consultas administrativas existentes sin modificar el backend.
+- Ejecutar la búsqueda, los filtros y la paginación en el servidor.
+- Mantener 20 comprobantes por página como cantidad predeterminada.
+- Permitir seleccionar 5, 10, 20, 50 o 100 registros por página.
+- Regresar a la primera página al aplicar nuevos filtros.
+- Representar los estados mediante colores y etiquetas textuales, sin modificar las decisiones de validación.
+- Conservar los identificadores BIGINT como cadenas.
+- No asumir una moneda cuando los datos del comprobante son incompletos.
+- Esperar la confirmación de sesión administrativa antes de consultar los comprobantes.
+- Cancelar solicitudes obsoletas y evitar conservar resultados administrativos al abandonar la página.
+- Redirigir al login cuando una consulta devuelve HTTP 401.
+- Incorporar la visualización del detalle y del archivo original en A6.4.4.
+
 **Estado:** implementación y pruebas funcionales completadas.
 
 ## Propuestas, no cerradas
