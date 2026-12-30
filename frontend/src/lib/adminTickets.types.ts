@@ -4,12 +4,8 @@
  * Representan las respuestas JSON del backend.
  * Los identificadores BIGINT y las fechas se reciben
  * como cadenas de texto.
- *
- * Estos contratos son independientes de los utilizados
- * por los participantes.
  */
 
-/** Estados técnicos admitidos por el backend. */
 export const ADMIN_TICKET_STATUSES = [
   "pending",
   "processing",
@@ -22,7 +18,7 @@ export const ADMIN_TICKET_STATUSES = [
 export type AdminTicketStatus =
   (typeof ADMIN_TICKET_STATUSES)[number];
 
-/** Etiquetas utilizadas para presentar los estados en español. */
+/** Etiquetas de presentación de estados. */
 export const ADMIN_TICKET_STATUS_LABELS: Record<
   AdminTicketStatus,
   string
@@ -34,10 +30,8 @@ export const ADMIN_TICKET_STATUS_LABELS: Record<
   rejected: "Rechazado",
 };
 
-/** Cantidad inicial de comprobantes por página. */
 export const DEFAULT_ADMIN_TICKET_LIMIT = 20;
 
-/** Cantidades disponibles para la paginación. */
 export const ADMIN_TICKET_PAGE_SIZES = [
   5,
   10,
@@ -46,7 +40,7 @@ export const ADMIN_TICKET_PAGE_SIZES = [
   100,
 ] as const;
 
-/** Parámetros utilizados para consultar la bandeja. */
+/** Parámetros de consulta de comprobantes. */
 export interface AdminTicketFilters {
   status: AdminTicketStatus | null;
   search: string;
@@ -54,19 +48,14 @@ export interface AdminTicketFilters {
   limit: number;
 }
 
-/** Información del participante asociado al comprobante. */
+/** Participante asociado al comprobante. */
 export interface AdminTicketParticipant {
   id: string;
   fullName: string;
   email: string;
 }
 
-/**
- * Información resumida de un comprobante.
- *
- * No incluye la respuesta OCR original, rutas físicas
- * ni detalles del historial de auditoría.
- */
+/** Información resumida de la bandeja administrativa. */
 export interface AdminTicketSummary {
   id: string;
   participant: AdminTicketParticipant;
@@ -82,7 +71,7 @@ export interface AdminTicketSummary {
   reviewedAt: string | null;
 }
 
-/** Información de paginación proporcionada por el backend. */
+/** Información de paginación devuelta por el backend. */
 export interface AdminTicketPagination {
   page: number;
   limit: number;
@@ -90,14 +79,55 @@ export interface AdminTicketPagination {
   totalPages: number;
 }
 
-/**
- * Respuesta de GET /api/admin/tickets.
- *
- * La paginación se encuentra al mismo nivel que data,
- * de acuerdo con el contrato existente del controlador.
- */
+/** Respuesta de GET /api/admin/tickets. */
 export interface RespuestaAdminTickets {
   success: true;
   data: AdminTicketSummary[];
   pagination: AdminTicketPagination;
+}
+
+/** Producto extraído o corregido administrativamente. */
+export interface AdminTicketProduct {
+  description: string;
+  quantity?: number;
+  total?: number;
+}
+
+/** Registro histórico de revisión de un comprobante. */
+export interface AdminTicketReview {
+  id: string;
+  previousStatus: AdminTicketStatus | null;
+  newStatus: AdminTicketStatus;
+  reviewType: "automatic" | "manual" | "system";
+  reviewerId: string | null;
+  reviewerName: string | null;
+  reason: string | null;
+  metadata: unknown;
+  createdAt: string;
+}
+
+/**
+ * Información detallada de un comprobante.
+ *
+ * La respuesta OCR y los metadatos históricos se
+ * mantienen como datos desconocidos y no confiables.
+ *
+ * version contiene la versión opaca proporcionada
+ * por PostgreSQL y no debe reconstruirse en el cliente.
+ */
+export interface AdminTicketDetail extends AdminTicketSummary {
+  veryfiDocumentId: string | null;
+  ocrData: unknown;
+  correctedProducts: AdminTicketProduct[] | null;
+  products: AdminTicketProduct[];
+  rejectionReason: string | null;
+  updatedAt: string;
+  reviews: AdminTicketReview[];
+  version: string;
+}
+
+/** Respuesta de GET /api/admin/tickets/:id. */
+export interface RespuestaAdminTicketDetail {
+  success: true;
+  data: AdminTicketDetail;
 }

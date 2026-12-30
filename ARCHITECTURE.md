@@ -538,7 +538,43 @@ Se actualizó `AdminNavigation.astro` para incorporar la ruta `/admin/tickets`.
 
 No se modificaron el backend, la base de datos ni las reglas de validación.
 
-**Estado:** implementación, compilación y validación funcional completadas.
+**Estado:** A6.4.3 completada y sincronizada en Git mediante el commit `3ca27fc`.
+
+## Detalle administrativo del comprobante — A6.4.4
+
+La interfaz administrativa incorpora una página estática de detalle:
+
+- `/admin/tickets/detalle?id=<id>`
+
+### Consulta de información
+
+- Utiliza el endpoint existente `GET /api/admin/tickets/:id`.
+- Conserva los identificadores BIGINT como cadenas.
+- Valida el identificador antes de consultar el backend.
+- Reutiliza la autenticación y el layout administrativo.
+- Presenta los datos del participante, compra, archivo y registro.
+- Centraliza el formato de fechas e importes mediante `adminTicketPresentation.ts`.
+
+### Recuperación del archivo original
+
+- Utiliza el endpoint administrativo existente de recuperación del archivo.
+- Reutiliza el cliente HTTP con credenciales y soporte para respuestas binarias.
+- Los archivos se recuperan mediante objetos Blob.
+- Las imágenes JPEG y PNG se visualizan directamente.
+- Los documentos PDF se ofrecen para descarga sin incrustarse en la interfaz.
+- Las referencias temporales de los objetos Blob se liberan cuando dejan de utilizarse.
+- No se exponen rutas físicas del almacenamiento.
+
+### Manejo de errores
+
+- La información del comprobante y su archivo original se consultan de manera independiente.
+- Un archivo inexistente o un error de conexión no impide consultar los datos ya recuperados.
+- Se permite reintentar la consulta del archivo.
+- Las respuestas HTTP 401 redirigen al inicio de sesión administrativo.
+
+No se realizaron modificaciones en el backend ni solicitudes adicionales a Veryfi durante esta actividad.
+
+**Estado:** implementación, compilación y validación funcional completadas en el ambiente local.
 
 ## Invariantes
 

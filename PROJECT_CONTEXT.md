@@ -30,7 +30,10 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - A6.4.3 — Bandeja de comprobantes, filtros y paginación: implementación, compilación y pruebas funcionales completadas.
 - La ruta `/admin/tickets` permite consultar los comprobantes registrados mediante la API administrativa existente.
 - La búsqueda, los filtros y la paginación se ejecutan en el backend.
-- La siguiente tarea prevista es A6.4.4 — Detalle y visualización del comprobante original, después del cierre de entrega de A6.4.3.
+- A6.4.3 se encuentra completada y sincronizada en Git mediante el commit `3ca27fc`.
+- A6.4.4 — Detalle y visualización del comprobante original: implementación, compilación y pruebas funcionales completadas.
+- La interfaz administrativa permite consultar los datos del comprobante, visualizar imágenes JPEG y PNG y descargar el archivo original, incluyendo documentos PDF.
+- La siguiente tarea prevista es A6.4.5 — Presentación de datos OCR y alertas de Veryfi, después del cierre de entrega de A6.4.4.
 - La base de datos local de pruebas es única; no se requiere crear un respaldo para estas pruebas acordadas. Las pruebas de integración utilizan datos temporales y restauran la configuración de reglas. No se autoriza extender esta práctica a producción.
 
 ## Prioridades

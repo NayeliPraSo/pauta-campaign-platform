@@ -126,6 +126,7 @@ import {
               <th scope="col">Importe</th>
               <th scope="col">Estado</th>
               <th scope="col">Registro</th>
+              <th scope="col">Acciones</th>
             </tr>
           </thead>
 
@@ -163,6 +164,12 @@ import {
 <script>
   import { ApiError } from "../../lib/api";
 
+  import {
+    formatearFechaCompra,
+    formatearFechaRegistro,
+    formatearImporte,
+  } from "../../lib/adminTicketPresentation";
+
   import { obtenerComprobantesAdmin } from "../../lib/adminTickets";
 
   import {
@@ -176,76 +183,6 @@ import {
     AdminTicketSummary,
     AdminTicketPagination,
   } from "../../lib/adminTickets.types";
-
-  /**
-   * Formatear fechas de compra sin desplazamientos
-   * provocados por la zona horaria del navegador.
-   *
-   * El backend devuelve estas fechas como YYYY-MM-DD,
-   * por lo que no representan un instante de tiempo.
-   */
-  function formatearFechaCompra(value: string | null): string {
-    if (!value) {
-      return "—";
-    }
-
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-
-    if (!match) {
-      return "—";
-    }
-
-    const [, year, month, day] = match;
-
-    return `${day}/${month}/${year}`;
-  }
-
-  /**
-   * Formatear marcas de tiempo de PostgreSQL
-   * utilizando la zona horaria del navegador.
-   */
-  function formatearFechaRegistro(value: string): string {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return "—";
-    }
-
-    return new Intl.DateTimeFormat("es-MX", {
-      dateStyle: "short",
-      timeStyle: "short",
-    }).format(date);
-  }
-
-  /**
-   * Presentar el importe sin asumir una moneda
-   * cuando la información del comprobante es incompleta.
-   */
-  function formatearImporte(
-    value: number | null,
-    currency: string | null,
-  ): string {
-    if (value === null || !Number.isFinite(value)) {
-      return "—";
-    }
-
-    const currencyCode = currency?.trim().toUpperCase();
-
-    if (currencyCode && /^[A-Z]{3}$/.test(currencyCode)) {
-      return new Intl.NumberFormat("es-MX", {
-        style: "currency",
-        currency: currencyCode,
-        currencyDisplay: "code",
-      }).format(value);
-    }
-
-    const amount = new Intl.NumberFormat("es-MX", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-
-    return `${amount} (moneda sin confirmar)`;
-  }
 
   /**
    * Crear una celda de texto.
@@ -325,6 +262,26 @@ import {
   function crearFila(ticket: AdminTicketSummary): HTMLTableRowElement {
     const row = document.createElement("tr");
 
+    const actionCell = document.createElement("td");
+    const detailLink = document.createElement("a");
+
+    const params = new URLSearchParams({
+      id: ticket.id,
+    });
+
+    detailLink.href =
+      `/admin/tickets/detalle?${params.toString()}`;
+
+    detailLink.className = "ticket-detail-link";
+    detailLink.textContent = "Ver detalle";
+
+    detailLink.setAttribute(
+      "aria-label",
+      `Ver detalle del comprobante #${ticket.id}`,
+    );
+
+    actionCell.append(detailLink);
+
     row.append(
       crearCelda(`#${ticket.id}`, "ticket-id"),
 
@@ -348,6 +305,8 @@ import {
       crearCeldaEstado(ticket.status),
 
       crearCelda(formatearFechaRegistro(ticket.createdAt), "date-cell"),
+
+      actionCell,
     );
 
     return row;
@@ -919,7 +878,7 @@ import {
 
   .tickets-table {
     width: 100%;
-    min-width: 1020px;
+    min-width: 1140px;
     border-collapse: collapse;
     text-align: left;
   }
@@ -1082,5 +1041,29 @@ import {
     .pagination-actions button {
       flex: 1;
     }
+  }
+  .tickets-table :global(.ticket-detail-link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 8px 12px;
+    border: 1px solid #fed7aa;
+    border-radius: 8px;
+    background: #fff7ed;
+    color: #c94c08;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .tickets-table :global(.ticket-detail-link:hover) {
+    border-color: #ea5b0c;
+    background: #ffedd5;
+  }
+
+  .tickets-table :global(.ticket-detail-link:focus-visible) {
+    outline: 2px solid #ea5b0c;
+    outline-offset: 2px;
   }
 </style>

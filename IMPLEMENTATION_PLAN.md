@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 se encuentra completada y sincronizada en Git. A6.4.2 se encuentra completada y sincronizada en Git. A6.4.3 cuenta con la bandeja administrativa implementada y validada. La siguiente tarea prevista es A6.4.4 — Detalle y visualización del comprobante original. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
+**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 se encuentra completada y sincronizada en Git. A6.4.2 se encuentra completada y sincronizada en Git. A6.4.3 se encuentra completada y sincronizada en Git. A6.4.4 cuenta con el detalle administrativo y la visualización del comprobante original implementados y validados. La siguiente tarea prevista es A6.4.5 — Presentación de datos OCR y alertas de Veryfi. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
 
 Cada nueva etapa o actividad requiere confirmación del usuario. El avance de la implementación no implica autorización para realizar despliegues, modificar entornos de producción o incorporar funcionalidades fuera del alcance acordado.
 
@@ -268,8 +268,8 @@ Esta diferencia es intencional. No ejecutar `campaign:init` mientras las configu
 | A6.3            | Corrección de datos y revisión manual                                                    | Completada                         |
 | A6.4.1 | Autenticación administrativa en Astro | Completada |
 | A6.4.2 | Layout administrativo y navegación | Completada |
-| A6.4.3 | Bandeja de comprobantes, filtros y paginación | Implementación y pruebas completadas |
-| A6.4.4 | Detalle y visualización del comprobante original | Pendiente |
+| A6.4.3 | Bandeja de comprobantes, filtros y paginación | Completada |
+| A6.4.4 | Detalle y visualización del comprobante original | Implementación y pruebas completadas |
 | A6.4.5 | Presentación de datos OCR y alertas de Veryfi | Pendiente |
 | A6.4.6 | Formularios de corrección, aprobación y rechazo | Pendiente |
 | A6.4.7 | Historial de auditoría | Pendiente |
@@ -558,7 +558,85 @@ Total de comprobaciones funcionales: 15 de 15 superadas.
 - La búsqueda por nombre y correo está contemplada en el contrato existente; las pruebas de búsqueda documentadas del frontend verificaron comercio e identificador.
 - La visualización del detalle y del archivo original corresponde a A6.4.4.
 
-**Estado:** implementación, compilación y validación funcional completadas. El cierre de entrega se realiza mediante commit y push antes de comenzar A6.4.4.
+**Estado:** A6.4.3 completada y sincronizada en Git mediante el commit `3ca27fc`.
+
+#### A6.4.4 — Detalle y visualización del comprobante original
+
+##### Objetivo
+
+Permitir que un administrador consulte la información de un comprobante y recupere su archivo original antes de realizar una revisión manual.
+
+##### Implementación
+
+- Incorporación de la acción Ver detalle en la bandeja administrativa.
+- Creación de la página `/admin/tickets/detalle`.
+- Validación de identificadores BIGINT sin pérdida de precisión.
+- Ampliación de los contratos TypeScript administrativos.
+- Incorporación de respuestas binarias al cliente HTTP.
+- Centralización de la presentación de fechas e importes.
+- Presentación de los datos del participante, compra y registro.
+- Visualización de imágenes JPEG y PNG.
+- Descarga del archivo original.
+- Descarga de documentos PDF sin visualización incrustada.
+- Manejo independiente de errores de consulta y recuperación del archivo.
+
+##### Archivos involucrados
+
+- `frontend/src/lib/api.ts`
+- `frontend/src/lib/adminTickets.ts`
+- `frontend/src/lib/adminTickets.types.ts`
+- `frontend/src/lib/adminTicketPresentation.ts`
+- `frontend/src/pages/admin/tickets.astro`
+- `frontend/src/pages/admin/tickets/detalle.astro`
+
+##### Comprobaciones técnicas
+
+| Comprobación | Resultado |
+|---|---|
+| `pnpm --dir frontend check` | 32 archivos; 0 errores, 0 advertencias y 0 sugerencias |
+| `pnpm --dir frontend build` | 9 páginas generadas correctamente |
+| `git diff --check` | Sin problemas detectados |
+
+##### Pruebas funcionales
+
+- [x] Apertura del detalle desde la bandeja.
+- [x] Presentación correcta de los datos del participante.
+- [x] Presentación correcta de los datos del comprobante.
+- [x] Visualización de una imagen JPEG.
+- [x] Descarga de la imagen original.
+- [x] Conservación de la sesión al recargar.
+- [x] Regreso a la bandeja administrativa.
+- [x] Manejo de identificadores inválidos.
+- [x] Manejo de comprobantes inexistentes.
+- [x] Adaptación a dispositivos móviles.
+- [x] Redirección al login cuando no existe sesión administrativa.
+- [x] Conservación del funcionamiento del portal de participantes.
+- [x] Visualización y descarga de imágenes PNG.
+- [x] Manejo de archivos originales inexistentes.
+- [x] Recuperación del archivo mediante Reintentar.
+- [x] Descarga y apertura correcta de documentos PDF.
+
+**Resultado:** 16 de 16 escenarios funcionales satisfactorios.
+
+##### Limpieza de pruebas
+
+Se utilizó un registro temporal con identificador 98 y un documento PDF sintético para verificar la descarga y recuperación de archivos.
+
+La eliminación del registro y del archivo temporal fue confirmada en el ambiente local.
+
+No se realizaron solicitudes adicionales a Veryfi ni se modificaron los comprobantes preexistentes.
+
+##### Cierre
+
+- Implementación completada.
+- Compilación completada.
+- Pruebas funcionales completadas.
+- Documentación actualizada.
+- Cierre mediante commit y push.
+
+Las validaciones se realizaron en el ambiente local y no constituyen una certificación de seguridad para producción.
+
+**Estado:** implementación y validación funcional completadas.
 
 ## Etapa 3 — Trivia
 

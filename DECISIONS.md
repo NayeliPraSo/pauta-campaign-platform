@@ -169,6 +169,21 @@
 - Redirigir al login cuando una consulta devuelve HTTP 401.
 - Incorporar la visualización del detalle y del archivo original en A6.4.4.
 
+**Estado:** A6.4.3 completada y sincronizada en Git mediante el commit `3ca27fc`.
+
+### Detalle administrativo y archivo original — A6.4.4
+
+- Mantener la generación estática de Astro utilizando un parámetro de consulta para identificar el comprobante.
+- Reutilizar los endpoints administrativos existentes sin modificar el backend.
+- Centralizar la presentación de fechas e importes para la bandeja y el detalle.
+- Recuperar los archivos mediante solicitudes HTTP autenticadas.
+- Visualizar directamente las imágenes JPEG y PNG.
+- Permitir la descarga de documentos PDF sin incrustarlos en el panel.
+- Conservar la información del comprobante cuando falle la recuperación del archivo.
+- Permitir reintentar la consulta del archivo de manera independiente.
+- No exponer referencias físicas del almacenamiento.
+- Mantener la edición de datos, presentación de alertas y decisiones administrativas fuera del alcance de esta actividad.
+
 **Estado:** implementación y pruebas funcionales completadas.
 
 ## Propuestas, no cerradas

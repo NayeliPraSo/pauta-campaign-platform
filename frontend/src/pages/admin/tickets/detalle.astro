@@ -1,0 +1,998 @@
+---
+/**
+ * Detalle administrativo de un comprobante.
+ *
+ * Consulta los datos del comprobante y su archivo
+ * original después de verificar la sesión.
+ *
+ * Permite visualizar imágenes JPEG y PNG.
+ * Los documentos PDF se ofrecen únicamente
+ * como archivos descargables.
+ */
+
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+---
+
+<AdminLayout
+  title="Detalle del comprobante"
+  description="Consulta administrativa de los datos y archivo original."
+>
+  <section class="detail-page" aria-labelledby="detail-title">
+    <a href="/admin/tickets" class="back-link">
+      ← Volver a comprobantes
+    </a>
+
+    <header class="detail-heading">
+      <h1 id="detail-title">Detalle del comprobante</h1>
+    </header>
+
+    <div class="detail-feedback">
+      <p
+        id="detail-message"
+        class="feedback-message"
+        role="status"
+        aria-live="polite"
+      ></p>
+
+      <button id="detail-retry" type="button" class="secondary-button" hidden>
+        Reintentar
+      </button>
+    </div>
+
+    <div id="detail-content" hidden>
+      <div class="detail-grid">
+        <section class="detail-card" aria-labelledby="ticket-data-title">
+          <div class="card-heading">
+            <h2 id="ticket-data-title">Datos del comprobante</h2>
+
+            <span id="detail-status" class="status-badge"></span>
+          </div>
+
+          <section class="detail-group">
+            <h3>Participante</h3>
+
+            <dl class="detail-fields">
+              <div class="detail-field full-width">
+                <dt>Nombre</dt>
+
+                <dd data-ticket-field="participantName"></dd>
+              </div>
+
+              <div class="detail-field full-width">
+                <dt>Correo electrónico</dt>
+
+                <dd data-ticket-field="participantEmail"></dd>
+              </div>
+
+              <div class="detail-field">
+                <dt>ID del participante</dt>
+
+                <dd data-ticket-field="participantId"></dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="detail-group">
+            <h3>Información de compra</h3>
+
+            <dl class="detail-fields">
+              <div class="detail-field full-width">
+                <dt>Comercio</dt>
+
+                <dd data-ticket-field="merchantName"></dd>
+              </div>
+
+              <div class="detail-field">
+                <dt>Folio</dt>
+
+                <dd data-ticket-field="ticketNumber"></dd>
+              </div>
+
+              <div class="detail-field">
+                <dt>Fecha de compra</dt>
+
+                <dd data-ticket-field="purchaseDate"></dd>
+              </div>
+
+              <div class="detail-field full-width">
+                <dt>Importe total</dt>
+
+                <dd class="total-amount" data-ticket-field="totalAmount"></dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="detail-group">
+            <h3>Información del registro</h3>
+
+            <dl class="detail-fields">
+              <div class="detail-field">
+                <dt>Fecha de registro</dt>
+
+                <dd data-ticket-field="createdAt"></dd>
+              </div>
+
+              <div class="detail-field">
+                <dt>Fecha de revisión</dt>
+
+                <dd data-ticket-field="reviewedAt"></dd>
+              </div>
+
+              <div class="detail-field full-width">
+                <dt>Última actualización</dt>
+
+                <dd data-ticket-field="updatedAt"></dd>
+              </div>
+            </dl>
+          </section>
+        </section>
+
+        <section
+          class="detail-card file-card"
+          aria-labelledby="original-file-title"
+        >
+          <h2 id="original-file-title">Archivo original</h2>
+
+          <dl class="file-information">
+            <div class="detail-field">
+              <dt>Nombre del archivo</dt>
+
+              <dd data-ticket-field="originalFilename"></dd>
+            </div>
+
+            <div class="detail-field">
+              <dt>Tipo de archivo</dt>
+
+              <dd data-ticket-field="mimeType"></dd>
+            </div>
+          </dl>
+
+          <p
+            id="file-message"
+            class="feedback-message"
+            role="status"
+            aria-live="polite"
+          ></p>
+
+          <div id="file-image-container" class="image-container" hidden>
+            <img
+              id="original-ticket-image"
+              class="original-image"
+              alt="Imagen del comprobante original"
+            />
+          </div>
+
+          <div class="file-actions">
+            <a id="file-download" class="primary-button" download hidden>
+              Descargar original
+            </a>
+
+            <button
+              id="file-retry"
+              type="button"
+              class="secondary-button"
+              hidden
+            >
+              Reintentar archivo
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </section>
+</AdminLayout>
+
+<script>
+  import { ApiError } from "../../../lib/api";
+
+  import {
+    esAdminTicketIdValido,
+    obtenerDetalleComprobanteAdmin,
+    obtenerArchivoComprobanteAdmin,
+  } from "../../../lib/adminTickets";
+
+  import { ADMIN_TICKET_STATUS_LABELS } from "../../../lib/adminTickets.types";
+
+  import type { AdminTicketDetail } from "../../../lib/adminTickets.types";
+
+  import {
+    formatearFechaCompra,
+    formatearFechaRegistro,
+    formatearImporte,
+  } from "../../../lib/adminTicketPresentation";
+
+  /**
+   * Determinar la extensión de un archivo permitido.
+   *
+   * No se aceptan HTML, SVG ni otros formatos
+   * que puedan contener contenido activo.
+   */
+  function obtenerExtension(mimeType: string): string | null {
+    switch (mimeType.trim().toLowerCase()) {
+      case "image/jpeg":
+        return "jpg";
+
+      case "image/png":
+        return "png";
+
+      case "application/pdf":
+        return "pdf";
+
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Inicializar la vista individual del comprobante.
+   *
+   * La consulta depende de la confirmación de sesión
+   * realizada por AdminLayout.
+   */
+  function inicializarDetalle(): void {
+    const elements = {
+      layout: document.querySelector<HTMLElement>("#admin-layout"),
+
+      title: document.querySelector<HTMLElement>("#detail-title"),
+
+      content: document.querySelector<HTMLElement>("#detail-content"),
+
+      message: document.querySelector<HTMLElement>("#detail-message"),
+
+      retryDetail: document.querySelector<HTMLButtonElement>("#detail-retry"),
+
+      status: document.querySelector<HTMLElement>("#detail-status"),
+
+      fileMessage: document.querySelector<HTMLElement>("#file-message"),
+
+      fileContainer: document.querySelector<HTMLElement>(
+        "#file-image-container",
+      ),
+
+      image: document.querySelector<HTMLImageElement>("#original-ticket-image"),
+
+      download: document.querySelector<HTMLAnchorElement>("#file-download"),
+
+      retryFile: document.querySelector<HTMLButtonElement>("#file-retry"),
+    };
+
+    if (
+      !elements.layout ||
+      !elements.title ||
+      !elements.content ||
+      !elements.message ||
+      !elements.retryDetail ||
+      !elements.status ||
+      !elements.fileMessage ||
+      !elements.fileContainer ||
+      !elements.image ||
+      !elements.download ||
+      !elements.retryFile
+    ) {
+      return;
+    }
+
+    // Conservar referencias no anulables dentro
+    // de las funciones internas y asíncronas.
+    const layout = elements.layout;
+    const title = elements.title;
+    const content = elements.content;
+    const message = elements.message;
+    const retryDetail = elements.retryDetail;
+    const status = elements.status;
+    const fileMessage = elements.fileMessage;
+    const fileContainer = elements.fileContainer;
+    const image = elements.image;
+    const download = elements.download;
+    const retryFile = elements.retryFile;
+
+    const fields = content.querySelectorAll<HTMLElement>("[data-ticket-field]");
+
+    // Solo se admite un identificador por solicitud.
+    const params = new URLSearchParams(window.location.search);
+
+    const ids = params.getAll("id");
+
+    const candidate = ids.length === 1 ? ids[0] : undefined;
+
+    const ticketId = esAdminTicketIdValido(candidate) ? candidate : null;
+
+    let currentTicket: AdminTicketDetail | null = null;
+
+    let detailRequest: AbortController | null = null;
+
+    let fileRequest: AbortController | null = null;
+
+    let objectUrl: string | null = null;
+
+    let layoutVisible = false;
+
+    /**
+     * Limpiar la vista del archivo original.
+     *
+     * Revocar la URL temporal evita mantener referencias
+     * al archivo en memoria después de abandonar la vista.
+     */
+    function limpiarArchivo(): void {
+      fileRequest?.abort();
+      fileRequest = null;
+
+      fileContainer.hidden = true;
+
+      image.removeAttribute("src");
+
+      download.hidden = true;
+      download.removeAttribute("href");
+      download.removeAttribute("download");
+
+      retryFile.hidden = true;
+
+      fileMessage.textContent = "";
+      fileMessage.removeAttribute("data-status");
+
+      if (objectUrl !== null) {
+        URL.revokeObjectURL(objectUrl);
+
+        objectUrl = null;
+      }
+    }
+
+    /**
+     * Eliminar la información administrativa mostrada.
+     */
+    function limpiarDetalle(): void {
+      limpiarArchivo();
+
+      currentTicket = null;
+
+      content.hidden = true;
+
+      title.textContent = "Detalle del comprobante";
+
+      status.textContent = "";
+      status.removeAttribute("data-status");
+
+      fields.forEach((field) => {
+        field.textContent = "";
+      });
+    }
+
+    /**
+     * Cancelar solicitudes y eliminar datos cuando
+     * la página administrativa deja de estar disponible.
+     */
+    function detenerConsultas(): void {
+      layoutVisible = false;
+
+      detailRequest?.abort();
+      detailRequest = null;
+
+      limpiarDetalle();
+
+      message.textContent = "";
+      message.removeAttribute("data-status");
+
+      retryDetail.hidden = true;
+    }
+
+    /**
+     * Gestionar la ausencia o revocación de sesión
+     * durante una consulta administrativa.
+     */
+    function redirigirLogin(): void {
+      detenerConsultas();
+
+      layout.hidden = true;
+
+      window.location.replace("/admin/login");
+    }
+
+    /**
+     * Presentar los datos del comprobante.
+     *
+     * Los datos obtenidos del participante y del OCR
+     * se muestran únicamente mediante textContent.
+     */
+    function mostrarDetalle(ticket: AdminTicketDetail): void {
+      const values: Record<string, string> = {
+        participantName: ticket.participant.fullName,
+        participantEmail: ticket.participant.email,
+        participantId: ticket.participant.id,
+
+        merchantName: ticket.merchantName || "—",
+
+        ticketNumber: ticket.ticketNumber || "—",
+
+        purchaseDate: formatearFechaCompra(ticket.purchaseDate),
+
+        totalAmount: formatearImporte(ticket.totalAmount, ticket.currency),
+
+        createdAt: formatearFechaRegistro(ticket.createdAt),
+
+        reviewedAt: formatearFechaRegistro(ticket.reviewedAt),
+
+        updatedAt: formatearFechaRegistro(ticket.updatedAt),
+
+        originalFilename: ticket.originalFilename || "—",
+
+        mimeType: ticket.mimeType || "—",
+      };
+
+      fields.forEach((field) => {
+        const key = field.dataset.ticketField;
+
+        field.textContent = key ? (values[key] ?? "—") : "—";
+      });
+
+      title.textContent = `Comprobante #${ticket.id}`;
+
+      status.dataset.status = ticket.status;
+
+      status.textContent =
+        ADMIN_TICKET_STATUS_LABELS[ticket.status] ?? "Estado desconocido";
+
+      content.hidden = false;
+    }
+
+    /**
+     * Recuperar el archivo original.
+     *
+     * El archivo se obtiene desde la API autenticada.
+     * Se comprueba su tipo antes de generar una URL
+     * temporal para visualización o descarga.
+     *
+     * Los PDF nunca se cargan en iframe, embed u object.
+     */
+    async function cargarArchivo(ticket: AdminTicketDetail): Promise<void> {
+      if (!layoutVisible || layout.hidden || currentTicket !== ticket) {
+        return;
+      }
+
+      limpiarArchivo();
+
+      const expectedType = ticket.mimeType.trim().toLowerCase();
+
+      const extension = obtenerExtension(expectedType);
+
+      if (!extension) {
+        fileMessage.textContent = "Este formato de archivo no está admitido.";
+
+        return;
+      }
+
+      const controller = new AbortController();
+
+      fileRequest = controller;
+
+      fileMessage.textContent = "Cargando archivo original...";
+
+      try {
+        const blob = await obtenerArchivoComprobanteAdmin(
+          ticket.id,
+          controller.signal,
+        );
+
+        if (
+          fileRequest !== controller ||
+          !layoutVisible ||
+          layout.hidden ||
+          currentTicket !== ticket
+        ) {
+          return;
+        }
+
+        const receivedType = blob.type.split(";")[0].trim().toLowerCase();
+
+        // Impedir la visualización de respuestas
+        // binarias inesperadas o archivos vacíos.
+        if (
+          blob.size === 0 ||
+          receivedType !== expectedType ||
+          obtenerExtension(receivedType) === null
+        ) {
+          throw new Error(
+            "El archivo recibido es inválido o no coincide con el formato esperado.",
+          );
+        }
+
+        objectUrl = URL.createObjectURL(blob);
+
+        // Generar el nombre a partir del identificador
+        // validado, no del nombre proporcionado al subirlo.
+        download.href = objectUrl;
+
+        download.download = `comprobante-${ticket.id}.${extension}`;
+
+        download.textContent =
+          extension === "pdf" ? "Descargar PDF" : "Descargar original";
+
+        download.hidden = false;
+
+        if (extension === "pdf") {
+          // El navegador recibe únicamente un enlace
+          // de descarga, sin un visor PDF incrustado.
+          fileMessage.textContent = "Documento PDF disponible para descarga.";
+        } else {
+          image.src = objectUrl;
+
+          fileContainer.hidden = false;
+
+          fileMessage.textContent = "";
+        }
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          fileRequest !== controller ||
+          !layoutVisible
+        ) {
+          return;
+        }
+
+        if (error instanceof ApiError && error.status === 401) {
+          redirigirLogin();
+
+          return;
+        }
+
+        limpiarArchivo();
+
+        fileMessage.dataset.status = "error";
+
+        fileMessage.textContent =
+          error instanceof ApiError
+            ? error.message
+            : "No fue posible recuperar el archivo original.";
+
+        retryFile.hidden = false;
+      } finally {
+        if (fileRequest === controller) {
+          fileRequest = null;
+        }
+      }
+    }
+
+    /**
+     * Consultar el comprobante individual.
+     *
+     * Los identificadores inválidos se rechazan
+     * antes de realizar una solicitud al backend.
+     */
+    async function cargarDetalle(): Promise<void> {
+      if (!layoutVisible || layout.hidden) {
+        return;
+      }
+
+      detailRequest?.abort();
+
+      limpiarDetalle();
+
+      retryDetail.hidden = true;
+
+      message.removeAttribute("data-status");
+
+      if (ticketId === null) {
+        message.dataset.status = "error";
+
+        message.textContent = "El identificador del comprobante es inválido.";
+
+        return;
+      }
+
+      const controller = new AbortController();
+
+      detailRequest = controller;
+
+      message.textContent = "Cargando información del comprobante...";
+
+      try {
+        const response = await obtenerDetalleComprobanteAdmin(
+          ticketId,
+          controller.signal,
+        );
+
+        if (detailRequest !== controller || !layoutVisible || layout.hidden) {
+          return;
+        }
+
+        const ticket = response.data;
+
+        // Verificar que la respuesta corresponda
+        // al identificador que se está consultando.
+        if (!ticket || ticket.id !== ticketId) {
+          throw new Error("La respuesta del comprobante no es válida.");
+        }
+
+        mostrarDetalle(ticket);
+
+        currentTicket = ticket;
+
+        message.textContent = "";
+
+        // La recuperación del archivo se realiza de forma
+        // independiente para conservar el detalle visible
+        // cuando el archivo original no está disponible.
+        void cargarArchivo(ticket);
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          detailRequest !== controller ||
+          !layoutVisible
+        ) {
+          return;
+        }
+
+        if (error instanceof ApiError && error.status === 401) {
+          redirigirLogin();
+
+          return;
+        }
+
+        limpiarDetalle();
+
+        message.dataset.status = "error";
+
+        message.textContent =
+          error instanceof ApiError
+            ? error.message
+            : "No fue posible consultar el comprobante.";
+
+        // Un comprobante inexistente o un parámetro
+        // inválido no requiere repetir automáticamente
+        // la misma solicitud.
+        retryDetail.hidden =
+          error instanceof ApiError &&
+          (error.status === 400 || error.status === 404);
+      } finally {
+        if (detailRequest === controller) {
+          detailRequest = null;
+        }
+      }
+    }
+
+    retryDetail.addEventListener("click", () => {
+      void cargarDetalle();
+    });
+
+    retryFile.addEventListener("click", () => {
+      if (currentTicket !== null) {
+        void cargarArchivo(currentTicket);
+      }
+    });
+
+    /**
+     * Gestionar un fallo de visualización de la imagen.
+     */
+    image.addEventListener("error", () => {
+      if (!layoutVisible || fileContainer.hidden) {
+        return;
+      }
+
+      limpiarArchivo();
+
+      fileMessage.dataset.status = "error";
+
+      fileMessage.textContent = "No fue posible visualizar la imagen original.";
+
+      retryFile.hidden = false;
+    });
+
+    /**
+     * Esperar la confirmación de sesión de AdminLayout.
+     *
+     * No se realiza una segunda consulta de autenticación.
+     */
+    function sincronizarLayout(): void {
+      if (layout.hidden) {
+        if (layoutVisible) {
+          detenerConsultas();
+        }
+
+        return;
+      }
+
+      if (!layoutVisible) {
+        layoutVisible = true;
+
+        void cargarDetalle();
+      }
+    }
+
+    const observer = new MutationObserver(() => {
+      sincronizarLayout();
+    });
+
+    observer.observe(layout, {
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
+
+    /**
+     * Cancelar las solicitudes y revocar URLs temporales
+     * cuando se abandona la página.
+     */
+    window.addEventListener("pagehide", () => {
+      observer.disconnect();
+
+      detenerConsultas();
+    });
+
+    sincronizarLayout();
+  }
+
+  inicializarDetalle();
+</script>
+
+<style>
+  .detail-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .back-link {
+    align-self: flex-start;
+    padding: 6px 0;
+    color: #475569;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    color: #c94c08;
+  }
+
+  .detail-heading h1 {
+    margin: 0;
+    color: #1e293b;
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    line-height: 1.2;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 0.9fr)
+      minmax(0, 1.1fr);
+    align-items: start;
+    gap: 24px;
+  }
+
+  .detail-card {
+    min-width: 0;
+    padding: clamp(20px, 3vw, 32px);
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 20px rgb(15 23 42 / 3%);
+  }
+
+  .detail-card h2 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 18px;
+    line-height: 1.4;
+  }
+
+  .card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .detail-group {
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .detail-group h3 {
+    margin: 0 0 20px;
+    color: #334155;
+    font-size: 14px;
+  }
+
+  .detail-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin: 0;
+  }
+
+  .detail-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .full-width {
+    grid-column: 1 / -1;
+  }
+
+  .detail-field dt {
+    color: #64748b;
+    font-size: 12px;
+  }
+
+  .detail-field dd {
+    margin: 0;
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .detail-field .total-amount {
+    color: #1e293b;
+    font-size: 24px;
+    font-weight: 700;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .status-badge[data-status="pending"] {
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .status-badge[data-status="processing"] {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+
+  .status-badge[data-status="requires_review"] {
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  .status-badge[data-status="approved"] {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  .status-badge[data-status="rejected"] {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  .file-information {
+    display: grid;
+    gap: 16px;
+    margin: 24px 0;
+  }
+
+  .image-container {
+    max-height: 70vh;
+    padding: 16px;
+    overflow: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+  }
+
+  .original-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    object-fit: contain;
+  }
+
+  .file-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .file-actions:has(> [hidden]:first-child):has(> [hidden]:last-child) {
+    margin-top: 0;
+  }
+
+  .detail-feedback {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .detail-feedback:has(> p:empty):has(> button[hidden]) {
+    display: none;
+  }
+
+  .feedback-message {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .feedback-message:empty {
+    display: none;
+  }
+
+  .feedback-message[data-status="error"] {
+    color: #b91c1c;
+  }
+
+  .primary-button,
+  .secondary-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .primary-button {
+    border: 1px solid #c94c08;
+    background: #c94c08;
+    color: #fff;
+  }
+
+  .primary-button:hover {
+    background: #a83e06;
+  }
+
+  .secondary-button {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+  }
+
+  .secondary-button:hover {
+    border-color: #ea5b0c;
+    background: #fff7ed;
+    color: #c94c08;
+  }
+
+  .back-link:focus-visible,
+  .primary-button:focus-visible,
+  .secondary-button:focus-visible {
+    outline: 2px solid #ea5b0c;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 1100px) {
+    .detail-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .detail-fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .detail-card {
+      padding: 20px;
+    }
+
+    .file-actions {
+      flex-direction: column;
+    }
+  }
+</style>
