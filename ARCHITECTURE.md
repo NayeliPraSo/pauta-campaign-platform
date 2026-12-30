@@ -574,7 +574,48 @@ La interfaz administrativa incorpora una página estática de detalle:
 
 No se realizaron modificaciones en el backend ni solicitudes adicionales a Veryfi durante esta actividad.
 
-**Estado:** implementación, compilación y validación funcional completadas en el ambiente local.
+**Estado:** A6.4.4 completada y sincronizada en Git mediante el commit `bcbc905`.
+
+## Presentación administrativa de datos OCR — A6.4.5
+
+### Archivos y responsabilidades
+
+- `frontend/src/lib/adminTicketOcr.ts`: extracción, validación y presentación segura de información OCR.
+- `frontend/src/components/admin/AdminTicketOcr.astro`: estructura visual y estilos de la evidencia OCR.
+- `frontend/tests/adminTicketOcr.test.mjs`: pruebas automatizadas mediante el ejecutor nativo de Node.js.
+- `frontend/src/pages/admin/tickets/detalle.astro`: integración de la presentación OCR en el detalle administrativo.
+
+### Presentación de productos
+
+- La interfaz utiliza los productos vigentes proporcionados por el backend.
+- Se identifica si los productos proceden del OCR o de una corrección administrativa.
+- Cuando existen productos corregidos, se presentan los campos originales disponibles como evidencia independiente.
+- Se respeta un arreglo vacío de productos corregidos, sin recuperar automáticamente los originales.
+- Los importes originales se conservan sin recalcularlos.
+
+### Análisis de Veryfi
+
+- Presentación de las tres clasificaciones reconocidas de fraude.
+- Manejo de clasificaciones ausentes o desconocidas.
+- Conservación de la clasificación original del proveedor.
+- Presentación de puntuaciones sin introducir nuevos umbrales ni convertirlas en porcentajes.
+- Presentación de atribuciones, señales, detalles descriptivos y campos señalados.
+- Presentación de duplicidad y coincidencias sin exponer las URLs del proveedor.
+- Separación de las advertencias OCR respecto a las señales de fraude.
+
+### Seguridad y comportamiento
+
+- La información OCR se considera no confiable.
+- Se verifica la estructura y el tipo de los datos antes de presentarlos.
+- La información dinámica se inserta mediante textContent y nodos del DOM.
+- No se utilizan colores proporcionados por Veryfi para determinar clasificaciones.
+- La clasificación de fraude no modifica el estado administrativo.
+- La evidencia permanece disponible cuando no puede recuperarse el archivo original.
+- La información se elimina de la vista cuando se limpia el detalle administrativo.
+
+No se realizaron cambios en el backend, los contratos de la API, la configuración de campaña ni las reglas de validación.
+
+**Estado:** implementación, compilación y pruebas completadas en el ambiente local.
 
 ## Invariantes
 

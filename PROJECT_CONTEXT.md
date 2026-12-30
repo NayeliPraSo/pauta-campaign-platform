@@ -33,7 +33,11 @@ Construir una base técnica reutilizable para campañas promocionales de Pauta C
 - A6.4.3 se encuentra completada y sincronizada en Git mediante el commit `3ca27fc`.
 - A6.4.4 — Detalle y visualización del comprobante original: implementación, compilación y pruebas funcionales completadas.
 - La interfaz administrativa permite consultar los datos del comprobante, visualizar imágenes JPEG y PNG y descargar el archivo original, incluyendo documentos PDF.
-- La siguiente tarea prevista es A6.4.5 — Presentación de datos OCR y alertas de Veryfi, después del cierre de entrega de A6.4.4.
+- A6.4.4 se encuentra completada y sincronizada en Git mediante el commit `bcbc905`.
+- A6.4.5 — Presentación de datos OCR y alertas de Veryfi: implementación, compilación y pruebas completadas.
+- La interfaz administrativa presenta los productos vigentes, los productos OCR originales cuando existen correcciones, señales de fraude, puntuaciones, atribuciones, coincidencias de duplicidad y advertencias de procesamiento.
+- La clasificación de Veryfi permanece independiente del estado administrativo del comprobante y no modifica las reglas de validación.
+- La siguiente tarea prevista es A6.4.6 — Formularios de corrección, aprobación y rechazo, después del cierre de entrega de A6.4.5.
 - La base de datos local de pruebas es única; no se requiere crear un respaldo para estas pruebas acordadas. Las pruebas de integración utilizan datos temporales y restauran la configuración de reglas. No se autoriza extender esta práctica a producción.
 
 ## Prioridades

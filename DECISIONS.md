@@ -184,7 +184,23 @@
 - No exponer referencias físicas del almacenamiento.
 - Mantener la edición de datos, presentación de alertas y decisiones administrativas fuera del alcance de esta actividad.
 
-**Estado:** implementación y pruebas funcionales completadas.
+**Estado:** A6.4.4 completada y sincronizada en Git mediante el commit `bcbc905`.
+
+### Presentación de evidencia OCR y alertas — A6.4.5
+
+- Reutilizar la información OCR suministrada por el endpoint administrativo de detalle.
+- Diferenciar los productos vigentes de la evidencia OCR original.
+- Respetar las correcciones administrativas, incluyendo los arreglos vacíos de productos.
+- Mantener la clasificación de Veryfi independiente del estado del comprobante.
+- Conservar las clasificaciones originales y traducir únicamente los nombres conocidos de señales.
+- Mantener los mensajes descriptivos originales proporcionados por Veryfi.
+- Mostrar las puntuaciones sin establecer nuevos criterios de fraude.
+- Diferenciar las advertencias de procesamiento OCR de las señales de fraude.
+- No exponer URLs proporcionadas por Veryfi ni incorporar un visor de la respuesta JSON completa.
+- Utilizar el ejecutor nativo de pruebas de Node.js sin incorporar dependencias adicionales.
+- Mantener las operaciones de corrección, aprobación y rechazo fuera del alcance de esta actividad.
+
+**Estado:** implementación y pruebas completadas.
 
 ## Propuestas, no cerradas
 

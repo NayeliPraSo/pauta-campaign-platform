@@ -11,6 +11,7 @@
  */
 
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import AdminTicketOcr from "../../../components/admin/AdminTicketOcr.astro";
 ---
 
 <AdminLayout
@@ -178,6 +179,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
           </div>
         </section>
       </div>
+      <AdminTicketOcr />
     </div>
   </section>
 </AdminLayout>
@@ -194,6 +196,11 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
   import { ADMIN_TICKET_STATUS_LABELS } from "../../../lib/adminTickets.types";
 
   import type { AdminTicketDetail } from "../../../lib/adminTickets.types";
+
+  import {
+    limpiarDatosOcr,
+    mostrarDatosOcr,
+  } from "../../../lib/adminTicketOcr";
 
   import {
     formatearFechaCompra,
@@ -237,6 +244,8 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 
       content: document.querySelector<HTMLElement>("#detail-content"),
 
+      ocr: document.querySelector<HTMLElement>("#ticket-ocr"),
+
       message: document.querySelector<HTMLElement>("#detail-message"),
 
       retryDetail: document.querySelector<HTMLButtonElement>("#detail-retry"),
@@ -260,6 +269,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
       !elements.layout ||
       !elements.title ||
       !elements.content ||
+      !elements.ocr ||
       !elements.message ||
       !elements.retryDetail ||
       !elements.status ||
@@ -277,6 +287,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
     const layout = elements.layout;
     const title = elements.title;
     const content = elements.content;
+    const ocr = elements.ocr;
     const message = elements.message;
     const retryDetail = elements.retryDetail;
     const status = elements.status;
@@ -342,6 +353,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
      */
     function limpiarDetalle(): void {
       limpiarArchivo();
+      limpiarDatosOcr(ocr);
 
       currentTicket = null;
 
@@ -431,6 +443,8 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
       status.textContent =
         ADMIN_TICKET_STATUS_LABELS[ticket.status] ?? "Estado desconocido";
 
+      // Presentar la evidencia OCR sin modificar los datos vigentes.
+      mostrarDatosOcr(ocr, ticket, formatearImporte);
       content.hidden = false;
     }
 

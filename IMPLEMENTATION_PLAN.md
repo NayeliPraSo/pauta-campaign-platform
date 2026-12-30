@@ -1,6 +1,6 @@
 # Plan incremental de implementación
 
-**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 se encuentra completada y sincronizada en Git. A6.4.2 se encuentra completada y sincronizada en Git. A6.4.3 se encuentra completada y sincronizada en Git. A6.4.4 cuenta con el detalle administrativo y la visualización del comprobante original implementados y validados. La siguiente tarea prevista es A6.4.5 — Presentación de datos OCR y alertas de Veryfi. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
+**Estado actual:** implementación incremental del MVP en un ambiente de pruebas. Actualmente se trabaja en la Etapa 2 — Tickets y Veryfi. Las actividades A1, A2, A3, A4, A5 y A5.1 se encuentran completadas en implementación y pruebas. A6 — Bandeja administrativa y revisión manual está en progreso. A6.3 se encuentra completada y sincronizada en Git. A6.4.1 se encuentra completada y sincronizada en Git. A6.4.2 se encuentra completada y sincronizada en Git. A6.4.3 se encuentra completada y sincronizada en Git. A6.4.4 se encuentra completada y sincronizada en Git. A6.4.5 cuenta con la presentación de datos OCR y alertas de Veryfi implementada y validada. La siguiente tarea prevista es A6.4.6 — Formularios de corrección, aprobación y rechazo. El cierre en Git de A5.1 no consta en las verificaciones disponibles.
 
 Cada nueva etapa o actividad requiere confirmación del usuario. El avance de la implementación no implica autorización para realizar despliegues, modificar entornos de producción o incorporar funcionalidades fuera del alcance acordado.
 
@@ -269,8 +269,8 @@ Esta diferencia es intencional. No ejecutar `campaign:init` mientras las configu
 | A6.4.1 | Autenticación administrativa en Astro | Completada |
 | A6.4.2 | Layout administrativo y navegación | Completada |
 | A6.4.3 | Bandeja de comprobantes, filtros y paginación | Completada |
-| A6.4.4 | Detalle y visualización del comprobante original | Implementación y pruebas completadas |
-| A6.4.5 | Presentación de datos OCR y alertas de Veryfi | Pendiente |
+| A6.4.4 | Detalle y visualización del comprobante original | Completada |
+| A6.4.5 | Presentación de datos OCR y alertas de Veryfi | Implementación y pruebas completadas |
 | A6.4.6 | Formularios de corrección, aprobación y rechazo | Pendiente |
 | A6.4.7 | Historial de auditoría | Pendiente |
 | A6.4.8 | Pruebas integrales del panel | Pendiente |
@@ -636,7 +636,76 @@ No se realizaron solicitudes adicionales a Veryfi ni se modificaron los comproba
 
 Las validaciones se realizaron en el ambiente local y no constituyen una certificación de seguridad para producción.
 
-**Estado:** implementación y validación funcional completadas.
+**Estado:** A6.4.4 completada y sincronizada en Git mediante el commit `bcbc905`.
+
+#### A6.4.5 — Presentación de datos OCR y alertas de Veryfi
+
+##### Objetivo
+
+Presentar la evidencia obtenida mediante OCR y Veryfi para facilitar la revisión administrativa de comprobantes, sin modificar las reglas de validación ni realizar operaciones de escritura.
+
+##### Implementación realizada
+
+- Extracción segura de información OCR.
+- Presentación de productos vigentes y productos corregidos.
+- Consulta de productos originales como evidencia independiente.
+- Presentación de clasificaciones, señales, puntuaciones y atribuciones de fraude.
+- Presentación de coincidencias de duplicidad.
+- Presentación independiente de advertencias OCR.
+- Manejo de información ausente, incompleta o inválida.
+- Adaptación a dispositivos móviles.
+- Conservación de los controles de autenticación administrativa.
+
+##### Archivos involucrados
+
+- `frontend/src/lib/adminTicketOcr.ts`
+- `frontend/src/components/admin/AdminTicketOcr.astro`
+- `frontend/tests/adminTicketOcr.test.mjs`
+- `frontend/src/pages/admin/tickets/detalle.astro`
+
+##### Verificaciones técnicas
+
+| Comprobación | Resultado |
+| --- | --- |
+| `node --test frontend/tests/adminTicketOcr.test.mjs` | 12 de 12 pruebas satisfactorias |
+| `pnpm --dir frontend check` | 35 archivos; 0 errores, advertencias o sugerencias |
+| `pnpm --dir frontend build` | 9 páginas generadas correctamente |
+| `git diff --check` | Sin errores |
+
+##### Pruebas funcionales
+
+- Presentación de productos extraídos mediante OCR.
+- Presentación de las clasificaciones de fraude.
+- Conservación independiente del estado administrativo.
+- Presentación de señales, detalles y advertencias OCR.
+- Presentación de información de duplicidad.
+- Manejo de comprobantes sin información OCR.
+- Presentación de productos corregidos administrativamente.
+- Conservación de productos OCR originales como evidencia.
+- Respeto de un arreglo vacío de productos corregidos.
+- Consulta de información OCR sin archivo original disponible.
+- Adaptación a dispositivos móviles.
+- Protección visual de la interfaz sin sesión administrativa.
+
+Las pruebas funcionales fueron confirmadas por la desarrolladora en el ambiente local.
+
+##### Limpieza de pruebas
+
+Se utilizaron los comprobantes temporales 99 y 100 para verificar la presentación de productos corregidos y arreglos vacíos de productos.
+
+Se confirmó la limpieza de los registros temporales. No se crearon archivos físicos ni se realizaron solicitudes adicionales a Veryfi.
+
+##### Alcance y limitaciones
+
+- No se modificó el backend.
+- No se incorporaron dependencias adicionales.
+- No se modificaron las reglas de validación.
+- Los registros sintéticos verificaron la presentación visual, no las operaciones auditadas de corrección.
+- La corrección, aprobación y rechazo desde la interfaz corresponden a A6.4.6.
+- El historial de auditoría corresponde a A6.4.7.
+- Las pruebas locales no constituyen una certificación de seguridad para producción.
+
+**Estado:** implementación, compilación y pruebas completadas. Cierre de entrega mediante commit y push.
 
 ## Etapa 3 — Trivia
 

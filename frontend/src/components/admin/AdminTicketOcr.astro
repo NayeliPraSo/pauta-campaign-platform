@@ -1,0 +1,195 @@
+---
+/**
+ * Contenedor de evidencia OCR en el detalle administrativo.
+ *
+ * Los datos se insertan después de verificar la sesión
+ * y recuperar la información del comprobante.
+ */
+---
+
+<div
+  id="ticket-ocr"
+  class="admin-ticket-ocr"
+></div>
+
+<style is:global>
+  /*
+   * Limitar los estilos de los nodos dinámicos
+   * al contenedor administrativo de OCR.
+   */
+
+  .admin-ticket-ocr {
+    display: grid;
+    gap: 24px;
+    margin-top: 24px;
+    min-width: 0;
+  }
+
+  .admin-ticket-ocr:empty {
+    display: none;
+  }
+
+  .admin-ticket-ocr .ocr-card {
+    min-width: 0;
+    padding: clamp(20px, 3vw, 32px);
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 20px rgb(15 23 42 / 3%);
+    overflow-wrap: anywhere;
+  }
+
+  .admin-ticket-ocr h2 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 18px;
+  }
+
+  .admin-ticket-ocr h3 {
+    margin: 0 0 12px;
+    color: #334155;
+    font-size: 14px;
+  }
+
+  .admin-ticket-ocr h4 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: #1e293b;
+  }
+
+  .admin-ticket-ocr .ocr-note {
+    margin: 14px 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .admin-ticket-ocr .ocr-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin: 24px 0;
+  }
+
+  .admin-ticket-ocr .ocr-field {
+    min-width: 0;
+  }
+
+  .admin-ticket-ocr dt {
+    color: #64748b;
+    font-size: 12px;
+  }
+
+  .admin-ticket-ocr dd {
+    margin: 8px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  /* Indicadores independientes del estado administrativo. */
+
+  .admin-ticket-ocr .ocr-badge {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .admin-ticket-ocr .ocr-danger {
+    color: #991b1b;
+    background: #fee2e2;
+  }
+
+  .admin-ticket-ocr .ocr-success {
+    color: #166534;
+    background: #dcfce7;
+  }
+
+  .admin-ticket-ocr .ocr-warning {
+    color: #92400e;
+    background: #fef3c7;
+  }
+
+  .admin-ticket-ocr .ocr-neutral {
+    color: #475569;
+    background: #f1f5f9;
+  }
+
+  /* Grupos de información y evidencia. */
+
+  .admin-ticket-ocr .ocr-group {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .admin-ticket-ocr .ocr-group p {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .admin-ticket-ocr ul {
+    margin: 8px 0;
+    padding-left: 22px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .admin-ticket-ocr li + li {
+    margin-top: 6px;
+  }
+
+  .admin-ticket-ocr .ocr-evidence {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 14px;
+    margin-top: 10px;
+    background: #f8fafc;
+  }
+
+  /* Tabla de productos. */
+
+  .admin-ticket-ocr .ocr-table-wrap {
+    overflow-x: auto;
+  }
+
+  .admin-ticket-ocr table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .admin-ticket-ocr th,
+  .admin-ticket-ocr td {
+    padding: 12px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .admin-ticket-ocr th {
+    color: #475569;
+    background: #f8fafc;
+  }
+
+  .admin-ticket-ocr th:not(:first-child),
+  .admin-ticket-ocr td:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* Adaptación a dispositivos móviles. */
+
+  @media (max-width: 760px) {
+    .admin-ticket-ocr .ocr-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 480px) {
+    .admin-ticket-ocr .ocr-fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
